@@ -26,3 +26,18 @@ extension AndroidDevice {
 
     var isWirelessTransport: Bool { transportKind.isWireless }
 }
+
+struct DeviceSelection {
+    var preferred: String?
+    var manual: String?
+
+    mutating func choose(from devices: [AndroidDevice], current: String?) -> AndroidDevice? {
+        let online = devices.filter(\.isConnected)
+        if let manual, let selected = online.first(where: { $0.stableID == manual }) {
+            return selected
+        }
+        manual = nil
+        return online.first { $0.stableID == preferred }
+            ?? online.first { $0.stableID == current } ?? online.first
+    }
+}

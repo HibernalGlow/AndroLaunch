@@ -18,6 +18,9 @@ extension StatusMenuController {
         
         // Get or create submenu
         let submenu = deviceItem.submenu ?? NSMenu()
+        if submenu.highlightedItem?.submenu?.identifier?.rawValue == "QuickActions-\(deviceID)" {
+            return
+        }
         if deviceItem.submenu == nil {
             deviceItem.submenu = submenu
         }
@@ -108,7 +111,7 @@ extension StatusMenuController {
         submenu.addItem(NSMenuItem.separator())
         
         func addAction(to menu: NSMenu, title: String, symbol: String, action: Selector, key: String = "") {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            let item = NSMenuItem(title: L10n.text(title), action: action, keyEquivalent: key)
             item.target = self
             item.representedObject = device.id
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
@@ -127,7 +130,7 @@ extension StatusMenuController {
         }
         
         // Quick Actions
-        let quickActionsItem = NSMenuItem(title: "Quick Actions", action: nil, keyEquivalent: "")
+        let quickActionsItem = NSMenuItem(title: L10n.text("Quick Actions"), action: nil, keyEquivalent: "")
         quickActionsItem.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: "Quick Actions")
         quickActionsItem.image?.size = NSSize(width: 16, height: 16)
         
@@ -142,7 +145,7 @@ extension StatusMenuController {
 
         submenu.addItem(NSMenuItem.separator())
         
-        let developerItem = NSMenuItem(title: "Developer Tools", action: nil, keyEquivalent: "")
+        let developerItem = NSMenuItem(title: L10n.text("Developer Tools"), action: nil, keyEquivalent: "")
         developerItem.image = NSImage(systemSymbolName: "hammer", accessibilityDescription: "Developer Tools")
         let developerMenu = NSMenu()
         addAction(to: developerMenu, title: "Open ADB Shell", symbol: "terminal", action: #selector(launchShell(_:)))
@@ -150,7 +153,7 @@ extension StatusMenuController {
         developerMenu.addItem(.separator())
 
         // Saved commands retain their existing target-device behavior.
-        let shellItem = NSMenuItem(title: "Commands", action: nil, keyEquivalent: "")
+        let shellItem = NSMenuItem(title: L10n.text("Commands"), action: nil, keyEquivalent: "")
         shellItem.image = NSImage(systemSymbolName: "terminal", accessibilityDescription: "Commands")
         shellItem.image?.size = NSSize(width: 16, height: 16)
         
@@ -158,7 +161,7 @@ extension StatusMenuController {
         let savedCommands = viewModel.getGlobalShellCommands()
         
         if savedCommands.isEmpty {
-            let emptyItem = NSMenuItem(title: "No saved commands", action: nil, keyEquivalent: "")
+            let emptyItem = NSMenuItem(title: L10n.text("No saved commands"), action: nil, keyEquivalent: "")
             emptyItem.isEnabled = false
             shellMenu.addItem(emptyItem)
         } else {
@@ -182,7 +185,7 @@ extension StatusMenuController {
         developerMenu.addItem(shellItem)
 
         developerMenu.addItem(.separator())
-        let restartItem = NSMenuItem(title: "Restart Device…", action: nil, keyEquivalent: "")
+        let restartItem = NSMenuItem(title: L10n.text("Restart Device…"), action: nil, keyEquivalent: "")
         let restartMenu = NSMenu()
         configureRestartMenu(restartMenu, deviceID: device.id)
         restartItem.submenu = restartMenu
@@ -191,7 +194,7 @@ extension StatusMenuController {
         submenu.addItem(developerItem)
         
         // Configuration Section
-        let configItem = NSMenuItem(title: "Configuration", action: nil, keyEquivalent: "")
+        let configItem = NSMenuItem(title: L10n.text("Configuration"), action: nil, keyEquivalent: "")
         configItem.image = NSImage(systemSymbolName: "gearshape.fill", accessibilityDescription: "Configuration")
         configItem.image?.size = NSSize(width: 16, height: 16)
         
@@ -217,7 +220,7 @@ extension StatusMenuController {
         let shouldShowLoading = (viewModel.isLoadingApps || isLoadingOverride) && device.id == currentDeviceID
         
         if shouldShowLoading {
-            let loadingItem = NSMenuItem(title: "Loading apps...", action: nil, keyEquivalent: "")
+            let loadingItem = NSMenuItem(title: L10n.text("Loading apps..."), action: nil, keyEquivalent: "")
             loadingItem.isEnabled = false
             submenu.addItem(loadingItem)
         } else if !deviceApps.isEmpty {
@@ -238,7 +241,7 @@ extension StatusMenuController {
             submenu.addItem(NSMenuItem.separator())
         } else if device.id == currentDeviceID {
             let statusItem = NSMenuItem(
-                title: viewModel.error ?? "No apps found",
+                title: viewModel.error ?? L10n.text("No apps found"),
                 action: nil,
                 keyEquivalent: ""
             )

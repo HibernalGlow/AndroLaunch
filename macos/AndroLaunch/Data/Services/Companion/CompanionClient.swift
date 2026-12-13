@@ -47,14 +47,12 @@ final class CompanionClient: ObservableObject {
     private var readyDevices: Set<String> = []
     private var inFlight: Set<String> = []
     private let queue = DispatchQueue(label: "com.senpai.AndroLaunch.companion")
-    /// Lets synchronous helpers detect that they already run on `queue`; calling
-    /// `queue.sync` from `queue` traps the process (the companion prepare path
-    /// did exactly that and crashed AndroLaunch).
-    private let queueKey = DispatchSpecificKey<Void>()
+    // A UI timer can request a port while network callbacks are publishing UI state.
+    // Never wait for the callback queue from that timer.
+    private let portLock = NSLock()
 
     init(adb: ADBService = DependencyContainer.shared.adb) {
         self.adb = adb
-        queue.setSpecific(key: queueKey, value: ())
     }
 
     func state(for deviceID: String) -> State {
@@ -658,7 +656,7 @@ final class CompanionClient: ObservableObject {
         queue.async {
             self.readyDevices.remove(deviceID)
         }
-        if let port = ports[deviceID] {
+        if let port = portLock.withLock({ ports[deviceID] }) {
             adb.executeADBCommand(arguments: ["-s", deviceID, "forward", "--remove", "tcp:\(port)"]) {
                 _, _, _ in
             }
@@ -786,20 +784,14 @@ final class CompanionClient: ObservableObject {
 
     // MARK: - Wire protocol
 
-    /// Must run on `queue`.
-    private func allocatePort(for deviceID: String) -> UInt16 {
+    private func port(for deviceID: String) -> UInt16 {
+        portLock.lock()
+        defer { portLock.unlock() }
         if let existing = ports[deviceID] { return existing }
         let port = nextPort
         nextPort = nextPort == .max ? 27777 : nextPort + 1
         ports[deviceID] = port
         return port
-    }
-
-    private func port(for deviceID: String) -> UInt16 {
-        if DispatchQueue.getSpecific(key: queueKey) != nil {
-            return allocatePort(for: deviceID)
-        }
-        return queue.sync { allocatePort(for: deviceID) }
     }
 
     private struct CompanionError: LocalizedError {

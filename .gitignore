@@ -47,6 +47,7 @@ obj/
 *.vsixmanifest
 .vs/
 packages/
+!macos/AndroLaunch/Data/Services/Packages/
 *.nuget.props
 *.nuget.targets
 

@@ -34,6 +34,20 @@ func freshDefaults(_ label: String) -> UserDefaults {
     return defaults
 }
 
+suite("Device selection") {
+    let a = AndroidDevice(id: "usb", name: "Same", isConnected: true, serialNumber: "A")
+    let b = AndroidDevice(id: "b:5555", name: "Same", isConnected: true, serialNumber: "B")
+    let moved = AndroidDevice(id: "b:4444", name: "New", isConnected: true, serialNumber: "B")
+    var choice = DeviceSelection(preferred: "B")
+    expect(choice.choose(from: [a], current: nil) == a, "first available while preferred offline")
+    expect(choice.choose(from: [a, b], current: "A") == b, "select preferred once reachable")
+    choice.manual = "A"
+    expect(choice.choose(from: [b, a], current: "A") == a, "manual choice survives refresh")
+    expect(choice.choose(from: [moved], current: "A") == moved, "stable identity across address and name changes")
+    expect(choice.choose(from: [], current: "B") == nil, "no stale selection after disconnect")
+    expect(choice.choose(from: [a, moved], current: nil) == moved, "preferred after reconnect")
+}
+
 // MARK: - Transport classification
 
 suite("TransportKind.classify") {

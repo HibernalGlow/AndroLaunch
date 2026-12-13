@@ -19,8 +19,7 @@ struct MenuBarPanelActions {
     /// Sends the current Mac clipboard text to the primary device. Returns a
     /// short inline feedback line, or nil when the result needs no message.
     var copyClipboardToAndroid: () -> String? = { nil }
-    /// Opens the full Hub window.
-    /// Shows the classic NSMenu under the status item.
+    var brightnessControl: (String) -> DeviceBrightness? = { _ in nil }
     /// Closes the panel (the legacy-menu path uses this before popping up).
     var closePanel: () -> Void = {}
 

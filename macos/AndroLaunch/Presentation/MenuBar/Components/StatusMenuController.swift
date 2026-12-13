@@ -7,6 +7,7 @@
 
 import AppKit
 import Combine
+import OSLog
 import SwiftUI
 
 final class StatusMenuController: NSObject, NSSearchFieldDelegate {
@@ -32,6 +33,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
     /// mouse events through `sendAction(on:)` on some system versions, so a
     /// local monitor guarantees the legacy menu opens either way.
     private var rightClickMonitor: Any?
+    let log = Logger(subsystem: "com.senpai.AndroLaunch", category: "Menu")
     
     init(viewModel: MenuViewModel) {
         self.viewModel = viewModel
@@ -118,57 +120,61 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
     }
     
     private func setupMenu() {
+        statusItem.autosaveName = "AndroLaunchDashboard"
         if let button = statusItem.button {
-            if let menuIcon = NSImage(named: "MenuIcons") {
-                menuIcon.size = NSSize(width: 18, height: 18)
-                menuIcon.isTemplate = true
-                button.image = menuIcon
+            if let icon = NSImage(named: "MenuIcons") {
+                icon.size = NSSize(width: 18, height: 18)
+                icon.isTemplate = true
+                button.image = icon
+                button.imagePosition = .imageOnly
             } else {
-                let config = NSImage.SymbolConfiguration(pointSize: 18, weight: .medium)
-                button.image = NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: "AndroLaunch")?.withSymbolConfiguration(config)
+                button.title = "AL"
             }
-            button.imagePosition = .imageOnly
-            button.title = ""
-            button.font = NSFont.systemFont(ofSize: 13, weight: .medium)
             button.setAccessibilityLabel("AndroLaunch")
             button.setAccessibilityHelp(
-                "Click for the device dashboard. Right-click for the full menu.")
-            button.toolTip = "AndroLaunch — click for the dashboard, right-click for the menu"
+                L10n.text("Click for the device dashboard. Right-click for the full menu."))
             button.target = self
             button.action = #selector(statusItemClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            rightClickMonitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseUp) {
+                [weak self, weak button] event in
+                guard let self, let button, let window = button.window,
+                      event.window === window,
+                      button.bounds.contains(button.convert(event.locationInWindow, from: nil))
+                else { return event }
+                self.showLegacyMenu()
+                return nil
+            }
         }
         updatePresence()
         refreshDevices()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self, let button = self.statusItem.button else { return }
+            let rect = button.window?.convertToScreen(button.convert(button.bounds, to: nil)) ?? .zero
+            self.log.notice("Status item frame \(NSStringFromRect(rect), privacy: .public), icon \(button.image != nil), visible \(self.statusItem.isVisible), devices \(self.viewModel.devices.count)")
+        }
     }
     
-    /// Presence at a glance: the icon stays dimmed until a device is available, so the
-    /// menu bar answers "is anything connected?" without opening the menu. The tooltip
-    /// carries the detail (device count, charging, transport) instead of adding chrome.
+    /// Keep the icon visible even when disconnected. Report changes in the tooltip.
     func updatePresence() {
         guard let button = statusItem.button else { return }
         let devices = viewModel.devices
-        button.alphaValue = devices.isEmpty ? 0.55 : 1.0
         
         guard !devices.isEmpty else {
-            button.toolTip = "AndroLaunch — no device connected"
-            button.setAccessibilityLabel("AndroLaunch, no device connected")
+            button.toolTip = "AndroLaunch · " + L10n.text("No device connected")
+            button.setAccessibilityLabel(button.toolTip)
             return
         }
         
         let charging = devices.filter { $0.isCharging == true }.count
         let wireless = devices.filter { $0.isWirelessTransport }.count
-        var summary = devices.count == 1 ? devices[0].name : "\(devices.count) devices"
-        if devices.count > 1 {
-            summary = "\(summary) connected"
-        }
-        var details: [String] = []
-        if charging > 0 { details.append("\(charging) charging") }
-        if wireless > 0 { details.append("\(wireless) wireless") }
-        if !details.isEmpty { summary += " · " + details.joined(separator: ", ") }
-        
-        button.toolTip = "AndroLaunch — \(summary)"
-        button.setAccessibilityLabel("AndroLaunch, \(summary)")
+        let zh = L10n.language == "zh-Hans"
+        var summary = devices.count == 1 ? devices[0].name :
+            (zh ? "已连接 \(devices.count) 台设备" : "\(devices.count) devices connected")
+        if charging > 0 { summary += zh ? " · \(charging) 台充电中" : " · \(charging) charging" }
+        if wireless > 0 { summary += zh ? " · \(wireless) 台无线连接" : " · \(wireless) wireless" }
+        button.toolTip = "AndroLaunch · \(summary)"
+        button.setAccessibilityLabel(button.toolTip)
     }
     
     private func bindViewModel() {
@@ -298,7 +304,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
 
     /// Text for the empty device list. Kept short enough for two lines at the menu width.
     private func connectionStatusText() -> String {
-        viewModel.error ?? "No authorized devices connected"
+        L10n.text(viewModel.error ?? "No authorized devices connected")
     }
 
     /// Update only the previous device items' connecting state without rebuilding the menu.
@@ -342,7 +348,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         var toRemove: [NSMenuItem] = []
         var foundPreviousSection = false
         for item in menu.items {
-            if item.title == "Previous Devices" && !item.isEnabled {
+            if item.identifier?.rawValue == "PreviousDevices" {
                 foundPreviousSection = true
                 toRemove.append(item)
                 continue
@@ -364,7 +370,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         // which is right before the separator before "Emulator Manager".
         var insertIndex = menu.items.count
         for (i, item) in menu.items.enumerated().reversed() {
-            if item.title == "Emulator Manager" || item.title == "Previous Devices" {
+            if item.action == #selector(openEmulatorManager(_:)) || item.identifier?.rawValue == "PreviousDevices" {
                 insertIndex = i
                 break
             }
@@ -374,10 +380,11 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         guard !viewModel.previousDevices.isEmpty else { return }
 
         let separator = NSMenuItem.separator()
-        let header = NSMenuItem(title: "Previous Devices", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: L10n.text("Previous Devices"), action: nil, keyEquivalent: "")
+        header.identifier = NSUserInterfaceItemIdentifier("PreviousDevices")
         header.isEnabled = false
         header.attributedTitle = NSAttributedString(
-            string: "Previous Devices",
+            string: header.title,
             attributes: [
                 .font: NSFont.menuFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,
@@ -420,7 +427,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
 
         // Refresh Item with icon
         let refreshItem = NSMenuItem(
-            title: "Refresh Devices",
+            title: L10n.text("Refresh Devices"),
             action: #selector(refreshDevices),
             keyEquivalent: "r"
         )
@@ -472,7 +479,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         // Help is not a device action: separate it from the list above.
         menu.addItem(NSMenuItem.separator())
 
-        let connectionHelp = NSMenuItem(title: "USB Connection Help…", action: #selector(showUSBConnectionHelp), keyEquivalent: "")
+        let connectionHelp = NSMenuItem(title: L10n.text("USB Connection Help…"), action: #selector(showUSBConnectionHelp), keyEquivalent: "")
         connectionHelp.target = self
         connectionHelp.image = NSImage(systemSymbolName: "cable.connector", accessibilityDescription: "USB connection help")
         menu.addItem(connectionHelp)
@@ -481,10 +488,11 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         if !viewModel.previousDevices.isEmpty {
             menu.addItem(NSMenuItem.separator())
 
-            let prevHeader = NSMenuItem(title: "Previous Devices", action: nil, keyEquivalent: "")
+            let prevHeader = NSMenuItem(title: L10n.text("Previous Devices"), action: nil, keyEquivalent: "")
+            prevHeader.identifier = NSUserInterfaceItemIdentifier("PreviousDevices")
             prevHeader.isEnabled = false
             prevHeader.attributedTitle = NSAttributedString(
-                string: "Previous Devices",
+                string: prevHeader.title,
                 attributes: [
                     .font: NSFont.menuFont(ofSize: 11),
                     .foregroundColor: NSColor.secondaryLabelColor,
@@ -532,7 +540,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         
         // Emulator Manager Item
         let emulatorManagerItem = NSMenuItem(
-            title: "Emulator Manager",
+            title: L10n.text("Emulator Manager"),
             action: #selector(openEmulatorManager(_:)),
             keyEquivalent: "e"
         )
@@ -545,7 +553,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         
         // Pair Device Item
         let pairItem = NSMenuItem(
-            title: "Wireless Pair",
+            title: L10n.text("Wireless Pair"),
             action: #selector(pairDeviceWirelessly),
             keyEquivalent: "p"
         )
@@ -558,7 +566,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         
         // Manage Shell Commands
         let manageShellItem = NSMenuItem(
-            title: "Manage Commands",
+            title: L10n.text("Manage Commands"),
             action: #selector(manageShellCommands(_:)),
             keyEquivalent: ""
         )
@@ -571,7 +579,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         
         // About Item
         let aboutItem = NSMenuItem(
-            title: "About",
+            title: L10n.text("About"),
             action: #selector(openGitHub),
             keyEquivalent: ""
         )
@@ -584,7 +592,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         
         // Quit Item with icon
         let quitItem = NSMenuItem(
-            title: "Quit",
+            title: L10n.text("Quit"),
             action: #selector(NSApp.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -604,8 +612,16 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
     // MARK: - Status item clicks
 
     @objc private func statusItemClicked(_ sender: Any?) {
-        // The panel is the only surface. Right/control click behaves the same.
-        toggleMenuBarPanel()
+        let event = NSApp.currentEvent
+        switch MenuBarPanelClickRouter.action(
+            button: event?.buttonNumber == 1 ? .right : .left,
+            controlPressed: event?.modifierFlags.contains(.control) == true
+        ) {
+        case .legacyMenu: showLegacyMenu()
+        case .dashboardPanel:
+            log.notice("Status button clicked")
+            toggleMenuBarPanel()
+        }
     }
 
     /// Launch helper: bypass the status-item geometry (which can be stale in a
@@ -627,42 +643,41 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         }
     }
 
+    private var menuAnchor: CGRect {
+        if let button = statusItem.button, let window = button.window {
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            if !frame.isEmpty && NSScreen.screens.contains(where: { $0.frame.intersects(frame) && frame.midY >= $0.visibleFrame.maxY - 2 }) {
+                return frame
+            }
+        }
+        log.notice("Status button unavailable, using visible screen")
+        let frame = NSScreen.screens.first?.visibleFrame ?? .zero
+        return CGRect(x: frame.midX, y: frame.maxY, width: 1, height: 1)
+    }
+
     private func showMenuBarPanel(initialTab: DeviceDashboardTab = .apps) {
-        guard let button = statusItem.button, let window = button.window else { return }
-        let rectInWindow = button.convert(button.bounds, to: nil)
-        let anchor = MenuBarPanelGeometry.anchor(
-            buttonFrameInWindow: rectInWindow, windowFrame: window.frame)
+        let anchor = menuAnchor
+        log.notice("Showing dashboard at \(anchor.midX), \(anchor.minY)")
         MenuBarPanelController.shared.show(
             anchor: anchor, actions: makePanelActions(), initialTab: initialTab)
-        button.highlight(true)
+        statusItem.button?.highlight(true)
     }
 
     private func toggleMenuBarPanel() {
-        guard let button = statusItem.button, let window = button.window else { return }
-        if MenuBarPanelController.shared.closedRecently {
-            button.highlight(false)
-            return
+        if MenuBarPanelController.shared.isVisible {
+            MenuBarPanelController.shared.close()
+        } else {
+            showMenuBarPanel()
         }
-        let rectInWindow = button.convert(button.bounds, to: nil)
-        let anchor = MenuBarPanelGeometry.anchor(
-            buttonFrameInWindow: rectInWindow, windowFrame: window.frame)
-        MenuBarPanelController.shared.toggle(
-            anchor: anchor, actions: makePanelActions())
-        button.highlight(MenuBarPanelController.shared.isVisible)
     }
 
     private func showLegacyMenu() {
+        log.notice("Opening device menu")
         MenuBarPanelController.shared.close()
-        if legacyMenu == nil || legacyMenuNeedsRebuild {
-            rebuildMenu()
-        }
-        guard let menu = legacyMenu, let button = statusItem.button,
-            let window = button.window
-        else { return }
-        let rectInWindow = button.convert(button.bounds, to: nil)
-        let anchor = MenuBarPanelGeometry.anchor(
-            buttonFrameInWindow: rectInWindow, windowFrame: window.frame)
-
+        updatePresence()
+        rebuildMenu()
+        guard let menu = legacyMenu, let button = statusItem.button else { return }
+        let anchor = menuAnchor
         statusItem.menu = menu
         button.highlight(true)
         // No view: the location is in screen coordinates. The menu's top edge
@@ -696,6 +711,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
                 self?.copyClipboardToAndroidFromPanel()
                     ?? "Connect a phone before copying."
             },
+            brightnessControl: { [weak self] id in self?.viewModel.brightnessControl(for: id) },
             closePanel: {
                 MenuBarPanelController.shared.close()
             })
@@ -744,7 +760,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
 
     private func addUtilityMenuItems(to menu: NSMenu) {
         let dashboard = NSMenuItem(
-            title: "Device Dashboard",
+            title: L10n.text("Device Dashboard"),
             action: #selector(openDashboard),
             keyEquivalent: "d")
         dashboard.target = self
@@ -754,7 +770,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         menu.addItem(dashboard)
 
         let storage = NSMenuItem(
-            title: "Storage Analytics",
+            title: L10n.text("Storage Analytics"),
             action: #selector(openStorageAnalytics),
             keyEquivalent: "")
         storage.target = self
@@ -764,7 +780,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
         menu.addItem(storage)
 
         let controls = NSMenuItem(
-            title: "Mirror Controls",
+            title: L10n.text("Mirror Controls"),
             action: #selector(openMirrorControls),
             keyEquivalent: "")
         controls.target = self
@@ -776,7 +792,7 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
     }
 
     private var primaryDeviceID: String? {
-        viewModel.devices.first(where: \.isConnected)?.id ?? viewModel.devices.first?.id
+        HubStore.shared.selectedDevice?.id ?? viewModel.devices.first(where: \.isConnected)?.id
     }
 
     @objc private func openDashboard() {
@@ -813,6 +829,8 @@ final class StatusMenuController: NSObject, NSSearchFieldDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         if let id = menu.identifier?.rawValue, id.starts(with: "QuickActions-") {
             let deviceID = String(id.dropFirst("QuickActions-".count))
+            log.notice("Opening Quick Actions")
+            configureQuickActionsMenu(menu, deviceID: deviceID)
             viewModel.fetchQuickActionsState(for: deviceID)
             return
         }

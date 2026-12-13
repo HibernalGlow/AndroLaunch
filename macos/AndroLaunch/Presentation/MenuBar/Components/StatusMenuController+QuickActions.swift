@@ -6,25 +6,42 @@
 //
 
 import AppKit
+import OSLog
 
 extension StatusMenuController {
+    private func addBrightnessItems(to menu: NSMenu, control: DeviceBrightness) {
+        menu.autoenablesItems = false
+        let autoSwitch = BrightnessMenuItemView.makeAutoSwitch(control)
+        let automatic = NSMenuItem()
+        automatic.view = autoSwitch
+        menu.addItem(automatic)
+        let brightness = NSMenuItem()
+        brightness.view = BrightnessMenuItemView(control: control, autoSwitch: autoSwitch)
+        menu.addItem(brightness)
+    }
     
     func configureQuickActionsMenu(_ menu: NSMenu, deviceID: String) {
-        menu.removeAllItems()
-        
-        // Toggles
-        guard let state = viewModel.quickActionsStates[deviceID] else {
-            let loading = NSMenuItem(title: "Reading device controls…", action: nil, keyEquivalent: "")
-            loading.isEnabled = false
-            menu.addItem(loading)
+        guard let control = viewModel.brightnessControl(for: deviceID) else {
+            menu.removeAllItems()
+            menu.addItem(withTitle: L10n.text("Device disconnected"), action: nil, keyEquivalent: "")
             return
         }
-        
+        let loaded = viewModel.quickActionsStates[deviceID] != nil
+        let state = viewModel.quickActionsStates[deviceID] ?? QuickActionsState()
+        // Leave AppKit's tracking loop and slider intact during asynchronous refreshes.
+        let existing = menu.items.compactMap { $0.view as? BrightnessMenuItemView }.first
+        if existing?.control !== control { menu.removeAllItems() }
         func addToggle(title: String, icon: String, isEnabled: Bool, action: @escaping () -> Void) {
+            if let view = menu.items.first(where: { $0.title == title })?.view as? ToggleMenuItemView {
+                view.update(isOn: isEnabled, enabled: loaded)
+                return
+            }
             let item = NSMenuItem()
-            let view = ToggleMenuItemView(title: title, icon: icon, isOn: isEnabled) { _ in
+            item.title = title
+            let view = ToggleMenuItemView(title: L10n.text(title), icon: icon, isOn: isEnabled) { _ in
                 action()
             }
+            view.update(isOn: isEnabled, enabled: loaded)
             item.view = view
             menu.addItem(item)
         }
@@ -36,7 +53,9 @@ extension StatusMenuController {
         addToggle(title: "Location", icon: "location.fill", isEnabled: state.isLocationEnabled) { [weak self] in self?.viewModel.toggleLocation(for: deviceID) }
         addToggle(title: "Do Not Disturb", icon: "bell.slash.fill", isEnabled: state.isDoNotDisturbEnabled) { [weak self] in self?.viewModel.toggleDoNotDisturb(for: deviceID) }
         addToggle(title: "Auto Rotate", icon: "arrow.triangle.2.circlepath", isEnabled: state.isAutoRotateEnabled) { [weak self] in self?.viewModel.toggleAutoRotate(for: deviceID) }
-        addToggle(title: "Auto Brightness", icon: "sun.max.fill", isEnabled: state.isAdaptiveBrightnessEnabled) { [weak self] in self?.viewModel.toggleAdaptiveBrightness(for: deviceID) }
+        if existing?.control !== control {
+            addBrightnessItems(to: menu, control: control)
+        }
         addToggle(title: "Dark Mode", icon: "moon.fill", isEnabled: state.isDarkModeEnabled) { [weak self] in self?.viewModel.toggleDarkMode(for: deviceID) }
     }
 
@@ -47,7 +66,7 @@ extension StatusMenuController {
             ("Restart in Recovery…", #selector(rebootRecovery(_:)), "wrench.and.screwdriver")
         ]
         for (title, action, symbol) in modes {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            let item = NSMenuItem(title: L10n.text(title), action: action, keyEquivalent: "")
             item.target = self
             item.representedObject = deviceID
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
@@ -62,13 +81,13 @@ extension StatusMenuController {
                let deviceSubmenu = item.submenu {
                 
                 // Update Quick Actions
-                if let quickActionsItem = deviceSubmenu.items.first(where: { $0.title == "Quick Actions" }),
+                if let quickActionsItem = deviceSubmenu.items.first(where: { $0.submenu?.identifier?.rawValue == "QuickActions-\(deviceID)" }),
                    let quickActionsMenu = quickActionsItem.submenu {
                     configureQuickActionsMenu(quickActionsMenu, deviceID: deviceID)
                 }
                 
                 // Update Config Menu
-                if let configItem = deviceSubmenu.items.first(where: { $0.title == "Configuration" }),
+                if let configItem = deviceSubmenu.items.first(where: { $0.title == L10n.text("Configuration") }),
                    let configMenu = configItem.submenu {
                     configureConfigMenu(configMenu, deviceID: deviceID)
                 }
@@ -144,11 +163,6 @@ extension StatusMenuController {
     @objc func toggleAutoRotate(_ sender: NSMenuItem) {
         guard let deviceID = sender.representedObject as? String else { return }
         viewModel.toggleAutoRotate(for: deviceID)
-    }
-    
-    @objc func toggleAdaptiveBrightness(_ sender: NSMenuItem) {
-        guard let deviceID = sender.representedObject as? String else { return }
-        viewModel.toggleAdaptiveBrightness(for: deviceID)
     }
     
     @objc func toggleDarkMode(_ sender: NSMenuItem) {

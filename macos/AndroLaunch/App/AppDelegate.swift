@@ -7,11 +7,13 @@
 
 import SwiftUI
 import AppKit
+import OSLog
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusMenuController: StatusMenuController?
     private var connectionCoordinator: ConnectionCoordinator?
     private var onboardingWindow: NSWindow?
+    private let log = Logger(subsystem: "com.senpai.AndroLaunch", category: "Launch")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -88,6 +90,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { [weak self] in
                 self?.showOnboardingWindow()
             }
+        } else if CommandLine.arguments.dropFirst().allSatisfy({ !$0.hasPrefix("--") }),
+                  NSAppleEventManager.shared().currentAppleEvent?
+                    .paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue != keyAELaunchedAsLogInItem {
+            log.notice("Opening dashboard on launch")
+            PanelRouter.openDashboard()
         }
     }
 
@@ -163,10 +170,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(
         _ sender: NSApplication, hasVisibleWindows flag: Bool
     ) -> Bool {
-        if !flag {
+        log.notice("Application reopened")
+        if let onboardingWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            onboardingWindow.makeKeyAndOrderFront(nil)
+        } else {
             PanelRouter.openDashboard()
         }
-        return true
+        return false
     }
 
     // MARK: - Deep links

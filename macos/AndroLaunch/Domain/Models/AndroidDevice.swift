@@ -11,6 +11,7 @@ public struct AndroidDevice: Identifiable, Equatable {
     public let id: String
     public var name: String
     public var model: String?
+    public var codeName: String?
     public let isConnected: Bool
     public let serialNumber: String?
     public let androidVersion: String?
@@ -18,10 +19,11 @@ public struct AndroidDevice: Identifiable, Equatable {
     public let batteryLevel: Int?
     public let isCharging: Bool?
     
-    public init(id: String, name: String, model: String? = nil, isConnected: Bool, serialNumber: String? = nil, androidVersion: String? = nil, apiLevel: String? = nil, batteryLevel: Int? = nil, isCharging: Bool? = nil) {
+    public init(id: String, name: String, model: String? = nil, isConnected: Bool, serialNumber: String? = nil, androidVersion: String? = nil, apiLevel: String? = nil, batteryLevel: Int? = nil, isCharging: Bool? = nil, codeName: String? = nil) {
         self.id = id
         self.name = name
         self.model = model
+        self.codeName = codeName
         self.isConnected = isConnected
         self.serialNumber = serialNumber
         self.androidVersion = androidVersion

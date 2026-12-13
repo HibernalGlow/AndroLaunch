@@ -16,6 +16,5 @@ struct QuickActionsState {
     var isLocationEnabled: Bool = false
     var isDoNotDisturbEnabled: Bool = false
     var isAutoRotateEnabled: Bool = false
-    var isAdaptiveBrightnessEnabled: Bool = false
     var ringerMode: RingerMode = .normal
 }

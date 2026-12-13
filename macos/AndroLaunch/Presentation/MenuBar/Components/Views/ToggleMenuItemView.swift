@@ -60,6 +60,11 @@ class ToggleMenuItemView: NSView {
     }
     
     required init?(coder: NSCoder) { fatalError() }
+
+    func update(isOn: Bool, enabled: Bool = true) {
+        toggleSwitch.state = isOn ? .on : .off
+        toggleSwitch.isEnabled = enabled
+    }
     
     @objc private func switchToggled(_ sender: NSSwitch) {
         onToggle?(sender.state == .on)

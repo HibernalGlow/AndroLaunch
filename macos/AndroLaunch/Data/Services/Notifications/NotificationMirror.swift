@@ -531,19 +531,18 @@ final class NotificationMirror: NSObject, ObservableObject {
         CompanionClient.shared.requestWhenReady(
             deviceID: device.id, command: "notif.list", timeout: 6
         ) { [weak self] result in
-            guard let self else { return }
-            guard self.masterEnabled,
-                let state = self.deviceStates[stableID], state.enabled,
-                self.activeDevices[stableID]?.id == device.id
-            else {
-                self.pollsInFlight.remove(stableID)
-                return
-            }
-            switch result {
-            case .success(let json):
-                guard let items = CompanionNotification.decodeList(json) else {
-                    // A v2 companion answers this command with unknown_command, so
-                    // fall back instead of marking the device unsupported.
+            let items = (try? result.get()).flatMap { CompanionNotification.decodeList($0) }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                guard self.masterEnabled,
+                    let state = self.deviceStates[stableID], state.enabled,
+                    self.activeDevices[stableID]?.id == device.id
+                else {
+                    self.pollsInFlight.remove(stableID)
+                    return
+                }
+                guard let items else {
+                    // Older companions may not support notif.list.
                     self.pollViaDumpsys(
                         device: device, stableID: stableID, useNoredact: true,
                         allowFallback: true)
@@ -552,10 +551,6 @@ final class NotificationMirror: NSObject, ObservableObject {
                 self.noredactSupport[self.noredactKey(for: device)] = true
                 self.pollsInFlight.remove(stableID)
                 self.handlePollSuccess(items.map(Self.record(from:)), for: device)
-            case .failure:
-                self.pollViaDumpsys(
-                    device: device, stableID: stableID, useNoredact: true,
-                    allowFallback: true)
             }
         }
     }

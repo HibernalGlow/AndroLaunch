@@ -526,6 +526,8 @@ final class DeviceRepository: DeviceRepositoryProtocol {  // Conform to the prot
         // Check if apps are already cached for this serial number
         if let cachedApps = appCache[serialNumber] {
             DispatchQueue.main.async {
+                guard self.currentFetchingDeviceID == deviceID else { return }
+                self.isLoadingApps = false
                 self.apps = cachedApps
             }
             // Update currentFetchingDeviceID to ensure subsequent UI updates or actions
@@ -540,6 +542,7 @@ final class DeviceRepository: DeviceRepositoryProtocol {  // Conform to the prot
         adbService.fetchApps(for: deviceID)
         // Clear previous apps when fetching new ones for UI
         DispatchQueue.main.async {
+            guard self.currentFetchingDeviceID == deviceID else { return }
             self.apps = []
         }
     }
@@ -899,8 +902,8 @@ final class DeviceRepository: DeviceRepositoryProtocol {  // Conform to the prot
         adbService.setRingerMode(deviceID: deviceID, mode: mode)
     }
 
-    func toggleAdaptiveBrightness(deviceID: String, enable: Bool) {
-        adbService.toggleAdaptiveBrightness(deviceID: deviceID, enable: enable)
+    func makeBrightnessControl(deviceID: String) -> DeviceBrightness {
+        adbService.makeBrightnessControl(deviceID: deviceID)
     }
 
     func fetchQuickActionsState(deviceID: String, completion: @escaping (QuickActionsState) -> Void)

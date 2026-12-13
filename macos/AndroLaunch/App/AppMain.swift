@@ -12,14 +12,6 @@ struct AndroLaunch: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate: AppDelegate
 
     var body: some Scene {
-        WindowGroup(id: "main") {
-            EmptyView()
-                .frame(width: 0, height: 0)
-                .hidden()
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 0, height: 0)
-
         Settings {
             PreferencesView()
                 .environmentObject(DependencyContainer.shared.preferencesViewModel)

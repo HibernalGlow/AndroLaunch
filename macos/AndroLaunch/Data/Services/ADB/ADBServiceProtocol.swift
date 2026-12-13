@@ -66,7 +66,7 @@ protocol ADBServiceProtocol {
     func toggleDoNotDisturb(deviceID: String, enable: Bool)
     func toggleAutoRotate(deviceID: String, enable: Bool)
     func setRingerMode(deviceID: String, mode: RingerMode)
-    func toggleAdaptiveBrightness(deviceID: String, enable: Bool)
+    func makeBrightnessControl(deviceID: String) -> DeviceBrightness
 
     func fetchQuickActionsState(deviceID: String, completion: @escaping (QuickActionsState) -> Void)
 

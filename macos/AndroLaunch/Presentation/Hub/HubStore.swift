@@ -41,6 +41,11 @@ final class HubStore: ObservableObject {
     @Published var tab: Tab = .devices
     @Published var devices: [AndroidDevice] = []
     @Published var selectedDeviceID: String?
+    private static let pinKey = "AndroLaunchPreferredDevice"
+    private static let namesKey = "AndroLaunchDeviceAliases"
+    @Published private var selection = DeviceSelection(preferred: UserDefaults.standard.string(forKey: pinKey))
+    @Published private var aliases = UserDefaults.standard.dictionary(forKey: namesKey) as? [String: String] ?? [:]
+    var preferredID: String? { selection.preferred }
     @Published var apps: [AndroidApp] = []
     @Published var isLoadingApps: Bool = false
     @Published var isRefreshing: Bool = false
@@ -76,15 +81,14 @@ final class HubStore: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] devices in
                 guard let self else { return }
+                let current = self.selectedDevice?.stableID
+                let next = self.selection.choose(from: devices, current: current)
                 self.devices = devices
-                if let selected = self.selectedDeviceID,
-                    !devices.contains(where: { $0.id == selected })
-                {
-                    self.selectedDeviceID = devices.first?.id
-                } else if self.selectedDeviceID == nil {
-                    self.selectedDeviceID = devices.first?.id
-                }
-                if let id = self.selectedDeviceID {
+                if self.selectedDeviceID != next?.id || current != next?.stableID {
+                    self.selectedDeviceID = next?.id
+                    self.apps = []
+                    if let next { self.repository?.fetchApps(for: next.id) }
+                } else if let id = self.selectedDeviceID {
                     self.loadApps(for: id)
                 }
                 self.isRefreshing = false
@@ -114,11 +118,32 @@ final class HubStore: ObservableObject {
     }
 
     func select(_ device: AndroidDevice) {
+        guard connectedDevices.contains(where: { $0.id == device.id && $0.stableID == device.stableID }) else { return }
+        selection.manual = device.stableID
         guard selectedDeviceID != device.id else { return }
         selectedDeviceID = device.id
         if let repository {
+            apps = []
             repository.fetchApps(for: device.id)
         }
+    }
+
+    func pin(_ device: AndroidDevice?) {
+        guard !isPreview else { return }
+        selection.preferred = device?.stableID
+        selection.manual = nil
+        UserDefaults.standard.set(selection.preferred, forKey: Self.pinKey)
+    }
+
+    func displayName(_ device: AndroidDevice) -> String {
+        aliases[device.stableID] ?? device.name
+    }
+
+    func rename(_ device: AndroidDevice, to name: String) {
+        guard !isPreview else { return }
+        let clean = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(48))
+        aliases[device.stableID] = clean.isEmpty || clean == device.name ? nil : clean
+        UserDefaults.standard.set(aliases, forKey: Self.namesKey)
     }
 
     func loadApps(for deviceID: String) {

@@ -47,6 +47,7 @@ final class ADBService: ADBServiceProtocol {
 
     // Store last published device list so disconnect can find all connection paths
     private var lastPublishedDevices: [AndroidDevice] = []
+    private var discoveryID = UUID()
 
     // MARK: - Executable Path Discovery
 
@@ -82,13 +83,14 @@ final class ADBService: ADBServiceProtocol {
 
     // MARK: - Private Helper: Execute Shell Command (For ADB commands like list, start-server, fetch packages)
     /// Shared for feature extensions (clipboard, notifications, transfers).
+    @discardableResult
     func executeADBCommand(
-        arguments: [String], path: String? = nil,
+        arguments: [String], path: String? = nil, timeout: TimeInterval? = nil,
         completion: @escaping (Bool, String?, String?) -> Void
-    ) {
+    ) -> Process? {
         guard let adbPath = path ?? currentADBPath else {
             completion(false, nil, "ADB executable path not set.")
-            return
+            return nil
         }
 
         let task = Process()
@@ -111,6 +113,11 @@ final class ADBService: ADBServiceProtocol {
                 task.environment = env
 
                 try task.run()
+                if let timeout {
+                    DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [weak task] in
+                        if let task, task.isRunning { task.terminate() }
+                    }
+                }
                 task.waitUntilExit()
 
                 let outputData = standardOutputPipe.fileHandleForReading.readDataToEndOfFile()
@@ -131,6 +138,7 @@ final class ADBService: ADBServiceProtocol {
                 }
             }
         }
+        return task
     }
 
     // MARK: - Private Helper: Find SCRCPY Executable
@@ -196,39 +204,38 @@ final class ADBService: ADBServiceProtocol {
             devices.send([])
             return
         }
-        // Use executeADBCommand for the standard ADB devices command
-        executeADBCommand(arguments: ["devices", "-l"]) {
+        let scan = UUID()
+        discoveryID = scan
+        executeADBCommand(arguments: ["devices", "-l"], timeout: 5) {
             [weak self] success, output, errorOutput in
-            guard let self else { return }
-            if success {
-                // Move parsing to background to avoid blocking main thread with sync ADB calls
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let devices = self.parseDevices(from: output ?? "")
-
-                    DispatchQueue.main.async {
-                        self.lastPublishedDevices = devices
-                        self.devices.send(devices)
-                    }
-                }
-            } else {
+            guard let self, self.discoveryID == scan else { return }
+            guard success else {
                 self.error.send(errorOutput ?? "Device listing failed")
-                self.devices.send([])
+                self.publishDevices([])
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let entries = self.parseDevices(from: output ?? "")
+                DispatchQueue.main.async {
+                    guard self.discoveryID == scan else { return }
+                    self.probeDevices(entries, scan: scan)
+                }
             }
         }
     }
 
-    // MARK: - Private Helper: Parse ADB Devices Output
-    private func parseDevices(from output: String) -> [AndroidDevice] {
+    private struct ParsedEntry {
+        let deviceID: String
+        let modelName: String
+        let rawModel: String?
+    }
+
+    private func parseDevices(from output: String) -> [ParsedEntry] {
         let states = [
             "device", "unauthorized", "offline", "no permissions", "authorizing",
             "connecting", "recovery", "sideload", "bootloader", "host", "rescue",
         ]
 
-        struct ParsedEntry {
-            let deviceID: String
-            let modelName: String
-            let rawModel: String?
-        }
 
         var allEntries = [ParsedEntry]()
 
@@ -272,49 +279,48 @@ final class ADBService: ADBServiceProtocol {
             }
         }
 
-        // --- Pass 2: Deduplicate by serial number, prefer IP-based connections ---
-        // Sort: IP-based IDs first (shorter, more reliable), mDNS last
-        let sortedEntries = allEntries.sorted { lhs, rhs in
-            let lhsIsMDNS =
-                lhs.deviceID.contains("_tcp") || lhs.deviceID.contains("_udp")
-            let rhsIsMDNS =
-                rhs.deviceID.contains("_tcp") || rhs.deviceID.contains("_udp")
-            if lhsIsMDNS != rhsIsMDNS { return !lhsIsMDNS }
-            return false
-        }
+        return allEntries
+    }
 
-        var seenSerials = Set<String>()
-        var devices = [AndroidDevice]()
+    private func publishDevices(_ live: [AndroidDevice]) {
+        lastPublishedDevices = live
+        devices.send(live)
+    }
 
-        // Only fetch properties for the winning entry per serial
-        for entry in sortedEntries {
-            let props = fetchDeviceProperties(deviceID: entry.deviceID)
-
-            let dedupKey = props.serialNumber ?? entry.modelName
-            if seenSerials.contains(dedupKey) {
-                continue
+    // A sleeping Wi-Fi transport must not delay a reachable device. Keep known
+    // entries while their probes run so a refresh doesn't look like a disconnect.
+    private func probeDevices(_ entries: [ParsedEntry], scan: UUID) {
+        guard !entries.isEmpty else { publishDevices([]); return }
+        let ids = Set(entries.map(\.deviceID))
+        var live = lastPublishedDevices.filter { ids.contains($0.id) }
+        var pending = ids
+        var results: [String: AndroidDevice] = [:]
+        for entry in entries {
+            let id = entry.deviceID
+            executeADBCommand(arguments: ["-s", id, "shell", Self.propertyCommand], timeout: 4) {
+                [weak self] success, output, _ in
+                guard let self, self.discoveryID == scan else { return }
+                pending.remove(id)
+                if success, let output, !output.isEmpty {
+                    let props = Self.parseProperties(output)
+                    let device = AndroidDevice(
+                        id: id, name: props.name ?? entry.modelName, model: entry.rawModel,
+                        isConnected: true, serialNumber: props.serialNumber,
+                        androidVersion: props.androidVersion, apiLevel: props.apiLevel,
+                        batteryLevel: props.batteryLevel, isCharging: props.isCharging,
+                        codeName: props.codeName)
+                    results[id] = device
+                }
+                // Prefer the existing working transport when multiple addresses
+                // report the same serial. Never merge two devices by model name.
+                let previous = live
+                live = live.compactMap { results[$0.id] ?? (pending.contains($0.id) ? $0 : nil) }
+                for device in results.values where !live.contains(where: { $0.stableID == device.stableID }) {
+                    live.append(device)
+                }
+                if pending.isEmpty || previous != live { self.publishDevices(live) }
             }
-            seenSerials.insert(dedupKey)
-
-            let newDevice = AndroidDevice(
-                id: entry.deviceID,
-                name: entry.modelName,
-                model: entry.rawModel,
-                isConnected: true,
-                serialNumber: props.serialNumber,
-                androidVersion: props.androidVersion,
-                apiLevel: props.apiLevel,
-                batteryLevel: props.batteryLevel,
-                isCharging: props.isCharging
-            )
-            devices.append(newDevice)
         }
-
-        // No need to disconnect redundant entries — both point to the same physical
-        // device and disconnecting one can destabilize the other. Since all ADB
-        // commands use `-s <deviceID>`, duplicates don't cause ambiguity errors.
-
-        return devices
     }
 
     /// Split an `adb devices -l` line into (serial, state, details?).
@@ -527,30 +533,18 @@ final class ADBService: ADBServiceProtocol {
         return apps.sorted { $0.name < $1.name }
     }
 
-    private func executeADBCommandSync(arguments: [String]) throws -> String {
-        guard let adbPath = currentADBPath else {
-            throw NSError(
-                domain: "ADBService", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "ADB path not set"])
-        }
-
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: adbPath)
-        task.arguments = arguments
-
-        let outputPipe = Pipe()
-        task.standardOutput = outputPipe
-
-        try task.run()
-        task.waitUntilExit()
-
-        let outputData = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        return String(data: outputData, encoding: .utf8) ?? ""
-    }
-
-    /// Fetch serial, android version, API level, battery level, and charging status
-    /// in a single ADB shell call to avoid spawning multiple processes.
+    private static let propertyCommand = """
+        getprop ro.serialno
+        getprop ro.build.version.release
+        getprop ro.build.version.sdk
+        getprop ro.product.device
+        getprop ro.product.marketname
+        settings get global device_name 2>/dev/null | head -n 1
+        dumpsys battery
+        """
     private struct DeviceProperties {
+        var name: String?
+        var codeName: String?
         var serialNumber: String?
         var androidVersion: String?
         var apiLevel: String?
@@ -558,53 +552,37 @@ final class ADBService: ADBServiceProtocol {
         var isCharging: Bool?
     }
 
-    private func fetchDeviceProperties(deviceID: String) -> DeviceProperties {
+    private static func parseProperties(_ output: String) -> DeviceProperties {
         var props = DeviceProperties()
-        do {
-            let cmd =
-                "getprop ro.serialno; getprop ro.build.version.release; getprop ro.build.version.sdk; dumpsys battery"
-            let output = try executeADBCommandSync(arguments: [
-                "-s", deviceID, "shell", cmd,
-            ])
-            let lines = output.components(separatedBy: .newlines)
-
-            // Line 0: serial number
-            if lines.indices.contains(0) {
-                let s = lines[0].trimmingCharacters(in: .whitespacesAndNewlines)
-                if !s.isEmpty { props.serialNumber = s }
-            }
-            // Line 1: android version
-            if lines.indices.contains(1) {
-                let v = lines[1].trimmingCharacters(in: .whitespacesAndNewlines)
-                if !v.isEmpty { props.androidVersion = v }
-            }
-            // Line 2: API level
-            if lines.indices.contains(2) {
-                let a = lines[2].trimmingCharacters(in: .whitespacesAndNewlines)
-                if !a.isEmpty { props.apiLevel = a }
-            }
-            // Lines 3+: dumpsys battery output
-            for line in lines.dropFirst(3) {
-                if line.contains("level:") {
-                    let parts = line.components(separatedBy: ":")
-                    if parts.count == 2 {
-                        props.batteryLevel = Int(parts[1].trimmingCharacters(in: .whitespacesAndNewlines))
-                    }
+        let lines = output.components(separatedBy: "\n")
+        func field(_ index: Int) -> String? {
+            guard lines.indices.contains(index) else { return nil }
+            let value = lines[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            return ["", "null", "unknown"].contains(value.lowercased()) ? nil : value
+        }
+        props.serialNumber = field(0)
+        props.androidVersion = field(1)
+        props.apiLevel = field(2)
+        props.codeName = field(3)
+        props.name = field(5) ?? field(4) ?? props.codeName
+        for line in lines.dropFirst(6) {
+            if line.contains("level:") {
+                let parts = line.components(separatedBy: ":")
+                if parts.count == 2 {
+                    props.batteryLevel = Int(parts[1].trimmingCharacters(in: .whitespacesAndNewlines))
                 }
-                if line.contains("AC powered")
-                    || line.contains("USB powered")
-                    || line.contains("Wireless powered")
+            }
+            if line.contains("AC powered")
+                || line.contains("USB powered")
+                || line.contains("Wireless powered")
+            {
+                let parts = line.components(separatedBy: ":")
+                if parts.count == 2,
+                    parts[1].trimmingCharacters(in: .whitespacesAndNewlines) == "true"
                 {
-                    let parts = line.components(separatedBy: ":")
-                    if parts.count == 2,
-                        parts[1].trimmingCharacters(in: .whitespacesAndNewlines) == "true"
-                    {
-                        props.isCharging = true
-                    }
+                    props.isCharging = true
                 }
             }
-        } catch {
-            print("[ADBService] fetchDeviceProperties error for \(deviceID): \(error)")
         }
         return props
     }
@@ -1820,14 +1798,9 @@ final class ADBService: ADBServiceProtocol {
         }
     }
 
-    func toggleAdaptiveBrightness(deviceID: String, enable: Bool) {
-        let value = enable ? "1" : "0"
-        executeADBCommand(arguments: [
-            "-s", deviceID, "shell", "settings", "put", "system", "screen_brightness_mode", value,
-        ]) { [weak self] success, _, errorOutput in
-            if !success {
-                self?.error.send(errorOutput ?? "Failed to toggle Adaptive Brightness")
-            }
+    func makeBrightnessControl(deviceID: String) -> DeviceBrightness {
+        DeviceBrightness(deviceID: deviceID) { arguments, completion in
+            self.executeADBCommand(arguments: arguments, timeout: 8, completion: completion)
         }
     }
 
@@ -1844,7 +1817,6 @@ final class ADBService: ADBServiceProtocol {
             echo "LOC:$(settings get secure location_mode)";
             echo "DND:$(cmd settings get global zen_mode)";
             echo "ROT:$(settings get system accelerometer_rotation)";
-            echo "BRI:$(settings get system screen_brightness_mode)";
             echo "RINGER:$(cmd media_session volume_mode_for_stream 2)"
             """
 
@@ -1889,8 +1861,6 @@ final class ADBService: ADBServiceProtocol {
                 } else if line.hasPrefix("ROT:") {
                     // accelerometer_rotation: 0 = Locked (Portrait/Landscape), 1 = Auto-Rotate
                     state.isAutoRotateEnabled = line.contains("1")
-                } else if line.hasPrefix("BRI:") {
-                    state.isAdaptiveBrightnessEnabled = line.contains("1")
                 }
                 // Ringer mode is tricky to get via simple command across versions.
                 // We'll skip it for now or default to normal, as `mode_ringer` is unreliable.

@@ -100,10 +100,8 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         let panel = ensurePanel()
         hosting?.rootView = MenuBarDashboardView(initialTab: initialTab, actions: actions)
 
-        // The status item lives on the primary menu bar. `NSScreen.main` follows
-        // the key window and can point at a secondary portrait display, which put
-        // the panel off-screen at launch; use the primary screen explicitly.
-        let screen = NSScreen.screens.first
+        let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) })
+            ?? NSScreen.screens.first
             ?? NSScreen.main
         let visibleFrame =
             screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)

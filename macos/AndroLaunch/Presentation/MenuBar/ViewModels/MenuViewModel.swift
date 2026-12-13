@@ -32,6 +32,7 @@ final class MenuViewModel: ObservableObject {
         repository.devicesPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] devices in
+                self?.removeDisconnectedControls(devices)
                 self?.devices = devices
                 // Clear connecting state if the device is now connected
                 if let connectingID = self?.connectingDeviceID,
@@ -255,10 +256,30 @@ final class MenuViewModel: ObservableObject {
 
     // MARK: - Quick Actions
     @Published var quickActionsStates: [String: QuickActionsState] = [:]
+    private var brightnessControls: [String: DeviceBrightness] = [:]
+
+    private func removeDisconnectedControls(_ devices: [AndroidDevice]) {
+        let connected = Set(devices.filter(\.isConnected).map(\.id))
+        for id in brightnessControls.keys.filter({ !connected.contains($0) }) {
+            brightnessControls.removeValue(forKey: id)?.disconnect()
+            quickActionsStates.removeValue(forKey: id)
+        }
+    }
+
+    func brightnessControl(for deviceID: String) -> DeviceBrightness? {
+        guard devices.contains(where: { $0.id == deviceID && $0.isConnected }) else { return nil }
+        if let existing = brightnessControls[deviceID] { return existing }
+        let control = repository.makeBrightnessControl(deviceID: deviceID)
+        brightnessControls[deviceID] = control
+        return control
+    }
 
     func fetchQuickActionsState(for deviceID: String) {
+        guard let control = brightnessControl(for: deviceID) else { return }
+        control.refresh()
         repository.fetchQuickActionsState(deviceID: deviceID) { [weak self] state in
             DispatchQueue.main.async {
+                guard self?.brightnessControls[deviceID] === control else { return }
                 self?.quickActionsStates[deviceID] = state
             }
         }
@@ -364,17 +385,6 @@ final class MenuViewModel: ObservableObject {
         }
     }
 
-    func toggleAdaptiveBrightness(for deviceID: String) {
-        let currentState = quickActionsStates[deviceID]?.isAdaptiveBrightnessEnabled ?? false
-        repository.toggleAdaptiveBrightness(deviceID: deviceID, enable: !currentState)
-        if var state = quickActionsStates[deviceID] {
-            state.isAdaptiveBrightnessEnabled.toggle()
-            quickActionsStates[deviceID] = state
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.fetchQuickActionsState(for: deviceID)
-        }
-    }
 
     // MARK: - Shell Commands
     // MARK: - Shell Commands
