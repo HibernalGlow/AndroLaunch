@@ -1,0 +1,81 @@
+name: Release macOS
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build macOS Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          XCODE_APP="$(ls -d /Applications/Xcode_16*.app /Applications/Xcode.app 2>/dev/null | tail -n 1)"
+          if [[ -n "$XCODE_APP" ]]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Run macOS logic & brightness tests
+        run: |
+          ./scripts/test-macos-logic.sh
+          ./scripts/test-macos-brightness.sh
+
+      - name: Build AndroLaunch (Release)
+        run: |
+          xcodebuild \
+            -project macos/AndroLaunch.xcodeproj \
+            -scheme AndroLaunch \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Ad-hoc sign & package release artifacts
+        run: |
+          TAG="${GITHUB_REF_NAME:-dev}"
+          APP_PATH="build/DerivedData/Build/Products/Release/AndroLaunch.app"
+          if [[ ! -d "$APP_PATH" ]]; then
+            echo "error: AndroLaunch.app not found at $APP_PATH" >&2
+            exit 1
+          fi
+
+          codesign --force --deep --sign - "$APP_PATH"
+
+          mkdir -p dist dmg-staging
+          cp -R "$APP_PATH" dmg-staging/AndroLaunch.app
+          ln -s /Applications dmg-staging/Applications
+
+          ZIP_NAME="AndroLaunch-${TAG}-macos.zip"
+          DMG_NAME="AndroLaunch-${TAG}-macos.dmg"
+
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "dist/${ZIP_NAME}"
+          hdiutil create -volname "AndroLaunch" -srcfolder dmg-staging -ov -format UDZO "dist/${DMG_NAME}"
+
+          (
+            cd dist
+            shasum -a 256 "${ZIP_NAME}" "${DMG_NAME}" > checksums.txt
+          )
+
+      - name: Upload Release Assets
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.zip
+            dist/*.dmg
+            dist/checksums.txt
