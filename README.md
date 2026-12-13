@@ -4,6 +4,10 @@
   <img src="https://github.com/user-attachments/assets/1da15d00-ab8a-4afb-8d26-fd23ae3a3cda" alt="AndroLaunch" width="150">
 </p>
 
+<p align="center">
+  English | <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 **AndroLaunch** connects your Android devices to your desktop using ADB and scrcpy. Mirror your screen, manage apps, and move files through native macOS, Windows, and KDE Plasma interfaces. Developer tools remain available without getting in the way of everyday tasks.
 
 ## 🚀 Key Features at a Glance
