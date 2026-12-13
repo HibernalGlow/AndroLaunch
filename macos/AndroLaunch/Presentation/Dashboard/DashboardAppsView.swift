@@ -3,7 +3,7 @@
 //  AndroLaunch
 //
 //  Apps tab of the compact dashboard: search across names and packages, a
-//  "Copy to Android" result when the query is text rather than an app, the
+//  L10n.text("Copy to Android") result when the query is text rather than an app, the
 //  companion install helper when AndroLaunch Comp is missing, and the 4-column
 //  app grid that opens Frame Mode windows.
 //
@@ -82,7 +82,7 @@ struct DashboardAppsView: View {
                         .foregroundStyle(HubColor.textTertiary)
                     Text(
                         trimmedQuery.isEmpty
-                            ? "Apps, text, links…" : effectiveQuery
+                            ? L10n.text("Apps, text, links…") : effectiveQuery
                     )
                     .font(.hubBody)
                     .foregroundStyle(
@@ -106,8 +106,8 @@ struct DashboardAppsView: View {
                         .strokeBorder(HubColor.stroke, lineWidth: 1))
                 .accessibilityHidden(true)
             } else {
-                HubSearchField(text: $searchText, placeholder: "Apps, text, links…")
-                    .accessibilityLabel("Search apps, or type text to copy to Android")
+                HubSearchField(text: $searchText, placeholder: L10n.text("Apps, text, links…"))
+                    .accessibilityLabel(L10n.text("Search apps, or type text to copy to Android"))
             }
         }
     }
@@ -163,7 +163,7 @@ struct DashboardAppsView: View {
 
     private var appsGridSection: some View {
         VStack(alignment: .leading, spacing: 9) {
-            DashboardSectionHeader("Apps") {
+            DashboardSectionHeader(L10n.text("Apps")) {
                 Text(countText)
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textTertiary)
@@ -173,16 +173,16 @@ struct DashboardAppsView: View {
                 HubCard {
                     HubEmptyState(
                         icon: "iphone.slash",
-                        title: "No phone connected",
+                        title: L10n.text("No phone connected"),
                         subtitle:
-                            "Connect over USB or Wi-Fi to browse installed apps and open them in Mac windows.")
+                            L10n.text("Connect over USB or Wi-Fi to browse installed apps and open them in Mac windows."))
                 }
             } else if let device, !device.isConnected {
                 HubCard {
                     HubEmptyState(
                         icon: "wifi.exclamationmark",
-                        title: "\(device.name) is offline",
-                        subtitle: "Reconnect the phone to load its apps.")
+                        title: L10n.format("%@ is offline", device.name),
+                        subtitle: L10n.text("Reconnect the phone to load its apps."))
                 }
             } else if isLoadingSkeleton {
                 loadingCard
@@ -190,11 +190,11 @@ struct DashboardAppsView: View {
                 HubCard {
                     HubEmptyState(
                         icon: "square.grid.2x2",
-                        title: "No launchable apps found",
+                        title: L10n.text("No launchable apps found"),
                         subtitle:
-                            "The phone didn't report any launchable apps. Refresh, or check that USB debugging is authorised.")
+                            L10n.text("The phone didn't report any launchable apps. Refresh, or check that USB debugging is authorised."))
                     HubActionButton(
-                        title: "Refresh Apps",
+                        title: L10n.text("Refresh Apps"),
                         icon: "arrow.clockwise",
                         style: .secondary,
                         fullWidth: true
@@ -212,7 +212,7 @@ struct DashboardAppsView: View {
 
     /// True while the first scan is still running (or the deterministic loading
     /// scenario is requested), so the grid can show neutral skeleton tiles
-    /// instead of flashing "No launchable apps found".
+    /// instead of flashing L10n.text("No launchable apps found").
     private var isLoadingSkeleton: Bool {
         if isPreview, previewScenario == "dashboard-loading" { return true }
         guard device?.isConnected == true else { return false }
@@ -224,7 +224,7 @@ struct DashboardAppsView: View {
         if trimmedQuery.isEmpty {
             return "\(store.apps.count)"
         }
-        return "\(displayedApps.count) of \(store.apps.count)"
+        return L10n.format("%d of %d", displayedApps.count, store.apps.count)
     }
 
     /// Neutral skeleton instead of a premature "No launchable apps" card while
@@ -233,7 +233,7 @@ struct DashboardAppsView: View {
     private var loadingCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
-                Text("Loading apps from \(device?.name ?? "the phone")")
+                Text(L10n.language == "zh-Hans" ? "正在加载应用…" : "Loading apps from \(device?.name ?? "the phone")")
                     .font(.hubCaption)
                     .foregroundStyle(
                         glassMode ? HubColor.glassTextSecondary : HubColor.textSecondary)
@@ -290,17 +290,17 @@ struct DashboardAppsView: View {
 
     private var copyToAndroidCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("Text")
+            DashboardSectionHeader(L10n.text("Text"))
             HubCard(padding: 0, tint: HubColor.accent) {
                 HubRowButton(action: copyToAndroid) {
                     HStack(spacing: 10) {
                         HubIconTile(
                             systemName: "doc.on.clipboard", tint: HubColor.accent, size: 28)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Copy to Android")
+                            Text(L10n.text("Copy to Android"))
                                 .font(.hubRowTitle)
                                 .foregroundStyle(HubColor.textPrimary)
-                            Text("Send “\(trimmedQuery)” to the phone clipboard")
+                            Text(L10n.format("Send “%@” to the phone clipboard", trimmedQuery))
                                 .font(.hubRowSubtitle)
                                 .foregroundStyle(HubColor.textSecondary)
                                 .lineLimit(2)
@@ -315,7 +315,7 @@ struct DashboardAppsView: View {
             }
             HubNote(
                 text:
-                    "No app matches “\(trimmedQuery)”. Copying puts the text on the phone so you can paste it there.",
+                    L10n.format("No app matches “%@”. Copying puts the text on the phone so you can paste it there.", trimmedQuery),
                 icon: "info.circle")
         }
     }
@@ -341,7 +341,7 @@ struct DashboardAppsView: View {
                     HubIconTile(
                         systemName: "puzzlepiece.extension", tint: HubColor.accent, size: 28)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Install AndroLaunch Comp")
+                        Text(L10n.text("Install AndroLaunch Comp"))
                             .font(.hubCardTitle)
                             .foregroundStyle(HubColor.textPrimary)
                         Text(installSubtitle)
@@ -354,7 +354,7 @@ struct DashboardAppsView: View {
                 HStack {
                     Spacer(minLength: 0)
                     HubActionButton(
-                        title: isInstalling ? "Installing…" : "Install Comp",
+                        title: L10n.text(isInstalling ? "Installing…" : "Install Comp"),
                         icon: isInstalling ? nil : "arrow.down.circle"
                     ) {
                         installCompanion()
@@ -366,11 +366,11 @@ struct DashboardAppsView: View {
     }
 
     private var installSubtitle: String {
-        if isInstalling { return "Installing over ADB. Accept the prompt on the phone if it appears." }
+        if isInstalling { return L10n.text("Installing over ADB. Accept the prompt on the phone if it appears.") }
         if case .failed(let message) = companionState {
             return message
         }
-        return "AndroLaunch Comp adds notifications, clipboard and app actions over ADB. It ships with AndroLaunch."
+        return L10n.text("AndroLaunch Comp adds notifications, clipboard and app actions over ADB. It ships with AndroLaunch.")
     }
 
     // MARK: - Actions
@@ -382,7 +382,7 @@ struct DashboardAppsView: View {
         let opened = AppWindowController.shared.openApp(
             app, deviceID: device.id, mode: mode)
         if opened {
-            feedback = "Opening \(app.name) on \(device.name)."
+            feedback = L10n.format("Opening %@ on %@.", app.name, device.name)
             feedbackIsError = false
             if let notice = AppWindowController.shared.lastNotice {
                 feedback = notice
@@ -390,7 +390,7 @@ struct DashboardAppsView: View {
         } else {
             feedback =
                 AppWindowController.shared.lastError
-                ?? "The app window couldn't open. Check that scrcpy is installed."
+                ?? L10n.text("The app window couldn't open. Check that scrcpy is installed.")
             feedbackIsError = true
             AppWindowController.shared.clearError()
         }
@@ -399,16 +399,16 @@ struct DashboardAppsView: View {
     private func copyToAndroid() {
         guard !isPreview, let device else { return }
         guard DeviceDashboardLogic.isCopyable(trimmedQuery) else {
-            feedback = "That text is too long to send to the phone clipboard in one copy."
+            feedback = L10n.text("That text is too long to send to the phone clipboard in one copy.")
             feedbackIsError = true
             return
         }
         let copied = CopyToAndroidService.shared.copy(trimmedQuery, deviceID: device.id)
         if copied {
-            feedback = "Sent to the phone clipboard. Paste it in any app on \(device.name)."
+            feedback = L10n.format("Sent to the phone clipboard. Paste it in any app on %@.", device.name)
             feedbackIsError = false
         } else {
-            feedback = "Connect a phone before copying text to Android."
+            feedback = L10n.text("Connect a phone before copying text to Android.")
             feedbackIsError = true
         }
     }
@@ -422,7 +422,7 @@ struct DashboardAppsView: View {
                 isInstalling = false
                 switch result {
                 case .success:
-                    feedback = "AndroLaunch Comp is installed and running on \(device.name)."
+                    feedback = L10n.format("AndroLaunch Comp is installed and running on %@.", device.name)
                     feedbackIsError = false
                 case .failure(let error):
                     feedback = error.localizedDescription
@@ -489,6 +489,6 @@ private struct DashboardAppTile: View {
         .hoverGlass(cornerRadius: 12, scale: 1.05, liftShadow: false)
         .help("\(app.name)\n\(app.packageName)")
         .accessibilityLabel(app.name)
-        .accessibilityHint("Open this app in a Mac window")
+        .accessibilityHint(L10n.text("Open this app in a Mac window"))
     }
 }

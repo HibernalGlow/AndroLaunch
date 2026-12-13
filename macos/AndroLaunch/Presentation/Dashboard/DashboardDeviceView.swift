@@ -49,7 +49,7 @@ private struct DeviceSwitcherCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("Devices") {
+            DashboardSectionHeader(L10n.text("Devices")) {
                 Text("\(store.devices.count)")
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textTertiary)
@@ -59,8 +59,8 @@ private struct DeviceSwitcherCard: View {
                     if store.devices.isEmpty {
                         HubEmptyState(
                             icon: "iphone.slash",
-                            title: "No devices connected",
-                            subtitle: "Connect a phone over USB or Wi-Fi to manage it here.")
+                            title: L10n.text("No devices connected"),
+                            subtitle: L10n.text("Connect a phone over USB or Wi-Fi to manage it here."))
                             .padding(.vertical, 12)
                     } else {
                         ForEach(Array(store.devices.enumerated()), id: \.element.id) { index, item in
@@ -118,15 +118,15 @@ private struct DeviceSwitcherCard: View {
                 VStack(spacing: 0) {
                     HubDivider()
                     HStack(spacing: 8) {
-                        detail("Model", item.model ?? "—")
-                        detail("Android", item.androidVersion ?? "—")
-                        detail("API", item.apiLevel ?? "—")
-                        detail("Battery", item.batteryLevel.map { "\($0)%" } ?? "—")
+                        detail(L10n.text("Model"), item.model ?? "—")
+                        detail(L10n.text("Android"), item.androidVersion ?? "—")
+                        detail(L10n.text("API"), item.apiLevel ?? "—")
+                        detail(L10n.text("Battery"), item.batteryLevel.map { "\($0)%" } ?? "—")
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
                     if selectedID != item.id {
-                        Button("Use this device") { store.select(item) }
+                        Button(L10n.text("Use this device")) { store.select(item) }
                             .buttonStyle(.plain)
                             .font(.hubButton)
                             .foregroundStyle(HubColor.textPrimary)
@@ -154,9 +154,9 @@ private struct DeviceSwitcherCard: View {
     }
 
     private func deviceSubtitle(_ item: AndroidDevice) -> String {
-        var parts = [item.isWirelessTransport ? "Wi-Fi" : "USB"]
+        var parts = [item.isWirelessTransport ? L10n.text("Wi-Fi") : L10n.text("USB")]
         if let battery = item.batteryLevel { parts.append("\(battery)%") }
-        if !item.isConnected { parts.append("Offline") }
+        if !item.isConnected { parts.append(L10n.text("Offline")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -243,7 +243,7 @@ private struct DashboardDeviceLiveContent: View {
         case .companion:
             surface.openWiFiConnection(initialTab: .companion)
         case .installCompanion:
-            apply(.ok("Installing AndroLaunch Comp…"))
+            apply(.ok(L10n.text("Installing AndroLaunch Comp…")))
             surface.installCompanion(deviceID: device?.id) { result in
                 apply(result)
             }
@@ -322,11 +322,11 @@ struct DevicePanelContext {
 
     var companionLabel: String {
         switch companionState {
-        case .unknown: return "Checking…"
-        case .notInstalled: return "Not installed"
-        case .stopped: return "Stopped"
-        case .ready(let version): return "Ready · v\(version)"
-        case .failed: return "Needs attention"
+        case .unknown: return L10n.text("Checking…")
+        case .notInstalled: return L10n.text("Not installed")
+        case .stopped: return L10n.text("Stopped")
+        case .ready(let version): return L10n.format("Ready · v%@", version)
+        case .failed: return L10n.text("Needs attention")
         }
     }
 
@@ -336,10 +336,13 @@ struct DevicePanelContext {
     }
 
     var virtualDeviceSummary: String {
-        if virtualDeviceCount == 0 { return "No virtual devices yet" }
-        var summary = "\(virtualDeviceCount) virtual device\(virtualDeviceCount == 1 ? "" : "s")"
+        if virtualDeviceCount == 0 { return L10n.text("No virtual devices yet") }
+        var summary =
+            virtualDeviceCount == 1
+            ? L10n.format("%d virtual device", virtualDeviceCount)
+            : L10n.format("%d virtual devices", virtualDeviceCount)
         if runningVirtualDeviceCount > 0 {
-            summary += " · \(runningVirtualDeviceCount) running"
+            summary += " · " + L10n.format("%d running", runningVirtualDeviceCount)
         }
         return summary
     }
@@ -410,7 +413,8 @@ private struct DashboardDevicePanelContent: View {
             }
 
             Text(
-                "Mirror and camera preview open separate scrcpy windows; screenshots and commands use ADB. Every action here is also available in the classic menu on right-click."
+                L10n.text(
+                    "Mirror and camera preview open separate scrcpy windows; screenshots and commands use ADB. Every action here is also available in the classic menu on right-click.")
             )
             .font(.system(size: 9.5))
             .foregroundStyle(secondaryText)
@@ -440,21 +444,21 @@ private struct DashboardDevicePanelContent: View {
         DevicePanelCard(padding: 11) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 8) {
-                    identityCell("Name", device?.name ?? "—")
-                    identityCell("Model", displayModel)
+                    identityCell(L10n.text("Name"), device?.name ?? "—")
+                    identityCell(L10n.text("Model"), displayModel)
                 }
                 HStack(spacing: 8) {
-                    identityCell("Android", displayAndroid)
-                    identityCell("API", device?.apiLevel ?? "—")
+                    identityCell(L10n.text("Android"), displayAndroid)
+                    identityCell(L10n.text("API"), device?.apiLevel ?? "—")
                 }
                 HStack(spacing: 8) {
                     identityCell(
-                        "Battery", displayBattery,
+                        L10n.text("Battery"), displayBattery,
                         tint: batteryTint)
-                    identityCell("Connection", displayConnection)
+                    identityCell(L10n.text("Connection"), displayConnection)
                 }
                 HStack(spacing: 6) {
-                    Text("SERIAL")
+                    Text(L10n.text("SERIAL"))
                         .font(.system(size: 8, weight: .semibold))
                         .tracking(0.7)
                         .foregroundStyle(tertiaryText)
@@ -504,7 +508,7 @@ private struct DashboardDevicePanelContent: View {
 
     private var displayBattery: String {
         guard let level = device?.batteryLevel else { return "—" }
-        if device?.isCharging == true { return "\(level)% · Charging" }
+        if device?.isCharging == true { return L10n.format("%d%% · Charging", level) }
         return "\(level)%"
     }
 
@@ -517,8 +521,10 @@ private struct DashboardDevicePanelContent: View {
 
     private var displayConnection: String {
         guard let device else { return "—" }
-        let transport = device.isWirelessTransport ? "Wi-Fi" : "USB"
-        return device.isConnected ? "\(transport) · Connected" : "\(transport) · Offline"
+        let transport = device.isWirelessTransport ? L10n.text("Wi-Fi") : L10n.text("USB")
+        return device.isConnected
+            ? L10n.format("%@ · Connected", transport)
+            : L10n.format("%@ · Offline", transport)
     }
 
     private var displaySerial: String {
@@ -538,20 +544,20 @@ private struct DashboardDevicePanelContent: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(tertiaryText)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("No phone connected")
+                        Text(L10n.text("No phone connected"))
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(primaryText)
-                        Text("Connect over USB or Wi-Fi to unlock the device tools.")
+                        Text(L10n.text("Connect over USB or Wi-Fi to unlock the device tools."))
                             .font(.system(size: 10.5))
                             .foregroundStyle(secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
-                monochromeButton("Wi-Fi Connection", icon: "wifi", prominent: false) {
+                monochromeButton(L10n.text("Wi-Fi Connection"), icon: "wifi", prominent: false) {
                     onAction(.wifi)
                 }
-                monochromeButton("USB Connection Guide", icon: "cable.connector", prominent: false) {
+                monochromeButton(L10n.text("USB Connection Guide"), icon: "cable.connector", prominent: false) {
                     onAction(.usbGuidance)
                 }
             }
@@ -562,9 +568,9 @@ private struct DashboardDevicePanelContent: View {
 
     private var actionsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("Actions") {
+            DashboardSectionHeader(L10n.text("Actions")) {
                 if !isConnected {
-                    Text("OFFLINE")
+                    Text(L10n.text("OFFLINE"))
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(HubColor.warning)
                 }
@@ -572,11 +578,11 @@ private struct DashboardDevicePanelContent: View {
 
             HStack(spacing: 7) {
                 actionTile(
-                    "Mirror", icon: "iphone.gen3", prominent: true,
+                    L10n.text("Mirror"), icon: "iphone.gen3", prominent: true,
                     enabled: isConnected
                 ) { onAction(.mirror) }
                 actionTile(
-                    "Camera", icon: "camera.fill", prominent: false,
+                    L10n.text("Camera"), icon: "camera.fill", prominent: false,
                     enabled: isConnected
                 ) {
                     withAnimation(.easeOut(duration: 0.14)) {
@@ -591,32 +597,32 @@ private struct DashboardDevicePanelContent: View {
 
             HStack(spacing: 7) {
                 actionTile(
-                    context.isCapturing ? "Saving…" : "Screenshot",
+                    context.isCapturing ? L10n.text("Saving…") : L10n.text("Screenshot"),
                     icon: "camera.viewfinder", prominent: false,
                     enabled: isConnected && !context.isCapturing
                 ) { onAction(.screenshot) }
                 actionTile(
-                    context.isRinging ? "Stop Ring" : "Ring Phone",
+                    context.isRinging ? L10n.text("Stop Ring") : L10n.text("Ring Phone"),
                     icon: "bell.badge.fill", prominent: false,
                     enabled: isConnected
                 ) { onAction(.ring) }
                 actionTile(
-                    "Storage", icon: "internaldrive", prominent: false,
+                    L10n.text("Storage"), icon: "internaldrive", prominent: false,
                     enabled: isConnected
                 ) { onAction(.storage) }
             }
         }
     }
 
-    private var frameModeTitle: String { "Frame Mode" }
+    private var frameModeTitle: String { L10n.text("Frame Mode") }
 
     private var cameraLensRow: some View {
         DevicePanelCard(padding: 8) {
             HStack(spacing: 6) {
-                compactButton("Back", icon: "camera.fill") { onAction(.camera(.back)) }
-                compactButton("Front", icon: "person.crop.square") { onAction(.camera(.front)) }
+                compactButton(L10n.text("Back"), icon: "camera.fill") { onAction(.camera(.back)) }
+                compactButton(L10n.text("Front"), icon: "person.crop.square") { onAction(.camera(.front)) }
                 if context.camera.isPreviewing {
-                    compactButton("Stop", icon: "stop.fill", destructive: true) {
+                    compactButton(L10n.text("Stop"), icon: "stop.fill", destructive: true) {
                         onAction(.stopCamera)
                     }
                 }
@@ -638,8 +644,8 @@ private struct DashboardDevicePanelContent: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(
                         context.camera.isPreviewing
-                            ? "\(context.camera.lens.title) preview running"
-                            : "Camera preview"
+                            ? L10n.format("%@ preview running", L10n.text(context.camera.lens.title))
+                            : L10n.text("Camera preview")
                     )
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(primaryText)
@@ -649,7 +655,7 @@ private struct DashboardDevicePanelContent: View {
                             .foregroundStyle(HubColor.warning)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text("Runs in a separate scrcpy window · audio stays on the phone")
+                        Text(L10n.text("Runs in a separate scrcpy window · audio stays on the phone"))
                             .font(.system(size: 10))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
@@ -664,34 +670,34 @@ private struct DashboardDevicePanelContent: View {
 
     private var connectionCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("Connection")
+            DashboardSectionHeader(L10n.text("Connection"))
             DevicePanelCard(padding: 6) {
                 VStack(spacing: 2) {
                     panelRow(
                         icon: "wifi",
-                        title: "Wi-Fi Connection",
-                        subtitle: "QR code, pairing code, IP address and companion"
+                        title: L10n.text("Wi-Fi Connection"),
+                        subtitle: L10n.text("QR code, pairing code, IP address and companion")
                     ) { onAction(.wifi) }
 
                     panelRow(
                         icon: "ipad.and.iphone",
-                        title: "AndroLaunch Comp",
+                        title: L10n.text("AndroLaunch Comp"),
                         subtitle: context.companionLabel,
-                        badge: context.companionIsReady ? "READY" : nil,
+                        badge: context.companionIsReady ? L10n.text("READY") : nil,
                         badgeTint: secondaryText
                     ) { onAction(.companion) }
 
                     if !context.companionIsReady {
                         panelRow(
                             icon: "arrow.down.circle",
-                            title: "Install Companion",
-                            subtitle: "Bundled APK installed over ADB"
+                            title: L10n.text("Install Companion"),
+                            subtitle: L10n.text("Bundled APK installed over ADB")
                         ) { onAction(.installCompanion) }
                     }
 
                     panelRow(
                         icon: "macbook.and.iphone",
-                        title: "Virtual Devices",
+                        title: L10n.text("Virtual Devices"),
                         subtitle: context.virtualDeviceSummary,
                         badge: context.virtualDeviceCount > 0
                             ? "\(context.virtualDeviceCount)" : nil,
@@ -703,10 +709,10 @@ private struct DashboardDevicePanelContent: View {
                             icon: device?.isWirelessTransport == true
                                 ? "cable.connector" : "checkmark.seal",
                             title: device?.isWirelessTransport == true
-                                ? "USB Connection" : "USB Debugging",
+                                ? L10n.text("USB Connection") : L10n.text("USB Debugging"),
                             subtitle: device?.isWirelessTransport == true
-                                ? "Prefer a cable for faster transfers"
-                                : "Authorised on this Mac"
+                                ? L10n.text("Prefer a cable for faster transfers")
+                                : L10n.text("Authorised on this Mac")
                         ) { onAction(.usbGuidance) }
                     }
                 }
@@ -719,7 +725,7 @@ private struct DashboardDevicePanelContent: View {
 
     private var commandsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("Commands") {
+            DashboardSectionHeader(L10n.text("Commands")) {
                 Text("\(context.commands.count)")
                     .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(tertiaryText)
@@ -731,7 +737,7 @@ private struct DashboardDevicePanelContent: View {
                             Image(systemName: "terminal")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(tertiaryText)
-                            Text("No saved commands yet")
+                            Text(L10n.text("No saved commands yet"))
                                 .font(.system(size: 11))
                                 .foregroundStyle(secondaryText)
                             Spacer(minLength: 0)
@@ -751,8 +757,8 @@ private struct DashboardDevicePanelContent: View {
                     }
                     panelRow(
                         icon: "slider.horizontal.3",
-                        title: "Manage Commands",
-                        subtitle: "Create, edit and export saved shell commands"
+                        title: L10n.text("Manage Commands"),
+                        subtitle: L10n.text("Create, edit and export saved shell commands")
                     ) { onAction(.manageCommands) }
                 }
                 .padding(.vertical, 2)
@@ -764,30 +770,32 @@ private struct DashboardDevicePanelContent: View {
 
     private var allToolsCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DashboardSectionHeader("All tools")
+            DashboardSectionHeader(L10n.text("All tools"))
             DevicePanelCard(padding: 6) {
                 VStack(spacing: 2) {
                     panelRow(
                         icon: "hand.draw",
-                        title: "Trackpad",
+                        title: L10n.text("Trackpad"),
                         subtitle: context.isTrackpadShown
-                            ? "Floating gesture panel is open" : "Gestures, back/home/recents",
-                        badge: context.isTrackpadShown ? "SHOWN" : nil,
+                            ? L10n.text("Floating gesture panel is open")
+                            : L10n.text("Gestures, back/home/recents"),
+                        badge: context.isTrackpadShown ? L10n.text("SHOWN") : nil,
                         badgeTint: secondaryText
                     ) { onAction(.trackpad) }
 
                     panelRow(
                         icon: "rectangle.3.group",
-                        title: "Glance Board",
+                        title: L10n.text("Glance Board"),
                         subtitle: context.isGlanceShown
-                            ? "Desktop board is visible" : "Battery, storage and apps on the desktop",
-                        badge: context.isGlanceShown ? "SHOWN" : nil,
+                            ? L10n.text("Desktop board is visible")
+                            : L10n.text("Battery, storage and apps on the desktop"),
+                        badge: context.isGlanceShown ? L10n.text("SHOWN") : nil,
                         badgeTint: secondaryText
                     ) { onAction(.glance) }
 
                     panelRow(
                         icon: "video.badge.plus",
-                        title: "Camera Extension",
+                        title: L10n.text("Camera Extension"),
                         subtitle: context.cameraExtension.summary,
                         badge: context.cameraExtension.badgeText.uppercased(),
                         badgeTint: secondaryText

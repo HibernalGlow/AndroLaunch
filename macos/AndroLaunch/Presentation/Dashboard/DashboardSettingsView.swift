@@ -27,8 +27,8 @@ struct DashboardSettingsView: View {
                 VStack(spacing: 0) {
                     HubToggleRow(
                         icon: "speaker.wave.2.fill",
-                        title: "Audio forwarding",
-                        subtitle: "Play the phone's sound on the Mac while mirroring.",
+                        title: L10n.text("Audio forwarding"),
+                        subtitle: L10n.text("Play the phone's sound on the Mac while mirroring."),
                         isOn: $audioEnabled,
                         disabled: device == nil)
 
@@ -36,8 +36,8 @@ struct DashboardSettingsView: View {
 
                     HubToggleRow(
                         icon: "doc.on.clipboard",
-                        title: "Clipboard sync",
-                        subtitle: "Opt in for this phone. The Mac clipboard is sent over ADB.",
+                        title: L10n.text("Clipboard sync"),
+                        subtitle: L10n.text("Opt in for this phone. The Mac clipboard is sent over ADB."),
                         isOn: $clipboardEnabled,
                         disabled: device == nil)
                 }
@@ -78,7 +78,7 @@ struct DashboardSettingsView: View {
 
     private var qualityCard: some View {
         VStack(alignment: .leading, spacing: 9) {
-            DashboardSectionHeader("Stream quality") {
+            DashboardSectionHeader(L10n.text("Stream quality")) {
                 Text("\(resolution)p")
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textTertiary)
@@ -105,10 +105,10 @@ struct DashboardSettingsView: View {
 
     private var qualitySubtitle: String {
         switch resolution {
-        case 1080: return "Sharpest text; uses more bandwidth."
-        case 900: return "Balanced default for most phones."
-        case 720: return "Lighter on Wi-Fi and CPU."
-        default: return "Fastest on a busy network, softer text."
+        case 1080: return L10n.text("Sharpest text; uses more bandwidth.")
+        case 900: return L10n.text("Balanced default for most phones.")
+        case 720: return L10n.text("Lighter on Wi-Fi and CPU.")
+        default: return L10n.text("Fastest on a busy network, softer text.")
         }
     }
 

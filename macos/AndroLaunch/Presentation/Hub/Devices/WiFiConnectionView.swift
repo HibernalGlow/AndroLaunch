@@ -21,10 +21,10 @@ enum WiFiConnectionTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .qr: return "QR code"
-        case .pairingCode: return "Pairing code"
-        case .ipAddress: return "IP address"
-        case .companion: return "Mobile app"
+        case .qr: return L10n.text("QR code")
+        case .pairingCode: return L10n.text("Pairing code")
+        case .ipAddress: return L10n.text("IP address")
+        case .companion: return L10n.text("Mobile app")
         }
     }
 
@@ -114,11 +114,13 @@ struct WiFiConnectionView: View {
 
     // MARK: - QR
 
-    private static let qrSteps = [
-        "Keep the phone and this Mac on the same Wi-Fi network.",
-        "On the phone, open Developer options › Wireless debugging › Pair device with QR code.",
-        "Scan this code and keep this page open until it connects.",
-    ]
+    private static var qrSteps: [String] {
+        [
+            L10n.text("Keep the phone and this Mac on the same Wi-Fi network."),
+            L10n.text("On the phone, open Developer options › Wireless debugging › Pair device with QR code."),
+            L10n.text("Scan this code and keep this page open until it connects."),
+        ]
+    }
 
     private var qrContent: some View {
         VStack(alignment: .leading, spacing: 13) {
@@ -144,14 +146,14 @@ struct WiFiConnectionView: View {
                 DeviceFeedbackRow(kind: .failure, message: message)
                 HStack(spacing: 8) {
                     HubActionButton(
-                        title: "Reset ADB & retry",
+                        title: L10n.text("Reset ADB & retry"),
                         icon: "arrow.triangle.2.circlepath",
                         style: .secondary
                     ) {
                         service.resetADBAndRegenerateQR()
                     }
                     HubActionButton(
-                        title: "Use pairing code",
+                        title: L10n.text("Use pairing code"),
                         icon: "number",
                         style: .quiet
                     ) {
@@ -162,7 +164,7 @@ struct WiFiConnectionView: View {
 
             HStack(spacing: 10) {
                 HubActionButton(
-                    title: "Regenerate QR",
+                    title: L10n.text("Regenerate QR"),
                     icon: "arrow.clockwise",
                     style: .secondary,
                     enabled: !qrIsPairing
@@ -170,14 +172,14 @@ struct WiFiConnectionView: View {
                     service.regenerateQR()
                 }
                 Spacer(minLength: 8)
-                Text("New code each time")
+                Text(L10n.text("New code each time"))
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textTertiary)
             }
 
             HubNote(
-                text:
-                    "Use the phone's Wireless debugging scanner. The QR is read by Android itself — no companion app is needed to pair.",
+                text: L10n.text(
+                    "Use the phone's Wireless debugging scanner. The QR is read by Android itself — no companion app is needed to pair."),
                 icon: "qrcode.viewfinder")
         }
     }
@@ -192,33 +194,35 @@ struct WiFiConnectionView: View {
     private var qrStatus: (text: String, tint: Color, busy: Bool) {
         switch service.qrPhase {
         case .idle:
-            return ("Preparing pairing…", HubColor.textSecondary, false)
+            return (L10n.text("Preparing pairing…"), HubColor.textSecondary, false)
         case .waitingForScan:
-            return ("Waiting for scan", HubColor.warning, false)
+            return (L10n.text("Waiting for scan"), HubColor.warning, false)
         case .pairing(let endpoint):
-            return ("Pairing with \(endpoint)…", HubColor.accent, true)
+            return (L10n.format("Pairing with %@…", endpoint), HubColor.accent, true)
         case .pairedWaiting:
-            return ("Paired. Waiting for the device to come online…", HubColor.accent, false)
+            return (L10n.text("Paired. Waiting for the device to come online…"), HubColor.accent, false)
         case .connected(let endpoint):
-            return ("Connected to \(endpoint)", HubColor.success, false)
+            return (L10n.format("Connected to %@", endpoint), HubColor.success, false)
         case .failed:
-            return ("Pairing failed", HubColor.danger, false)
+            return (L10n.text("Pairing failed"), HubColor.danger, false)
         }
     }
 
     // MARK: - Pairing code
 
-    private static let pairingCodeSteps = [
-        "Keep the phone and this Mac on the same Wi-Fi network.",
-        "On the phone, open Developer options › Wireless debugging › Pair device with pairing code.",
-    ]
+    private static var pairingCodeSteps: [String] {
+        [
+            L10n.text("Keep the phone and this Mac on the same Wi-Fi network."),
+            L10n.text("On the phone, open Developer options › Wireless debugging › Pair device with pairing code."),
+        ]
+    }
 
     private var pairingCodeContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             DeviceSteps(steps: Self.pairingCodeSteps, compact: true)
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                DeviceCardLabel(text: "Available Wi-Fi devices")
+                DeviceCardLabel(text: L10n.text("Available Wi-Fi devices"))
                 Spacer(minLength: 8)
                 Text(discoverySummary)
                     .font(.hubCaption)
@@ -229,14 +233,14 @@ struct WiFiConnectionView: View {
 
             HStack(spacing: 8) {
                 DeviceTextField(
-                    placeholder: "Pairing code",
+                    placeholder: L10n.text("Pairing code"),
                     text: $pairingCode,
                     icon: "number",
                     monospaced: true,
                     invalid: !pairingCode.isEmpty && !WirelessPairingCode.isValid(pairingCode)
                 )
                 HubActionButton(
-                    title: pairButtonBusy ? "Pairing…" : "Pair and Connect",
+                    title: pairButtonBusy ? L10n.text("Pairing…") : L10n.text("Pair and Connect"),
                     icon: nil,
                     style: .primary,
                     enabled: canPair && !pairButtonBusy
@@ -248,7 +252,7 @@ struct WiFiConnectionView: View {
             }
 
             if !pairingCode.isEmpty && !WirelessPairingCode.isValid(pairingCode) {
-                Text("Enter the 6-digit pairing code shown on the phone.")
+                Text(L10n.text("Enter the 6-digit pairing code shown on the phone."))
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.danger)
                     .padding(.leading, 2)
@@ -260,13 +264,13 @@ struct WiFiConnectionView: View {
                 HStack(spacing: 5) {
                     Image(systemName: manualAddressExpanded ? "chevron.down" : "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
-                    Text("Enter pairing address manually")
+                    Text(L10n.text("Enter pairing address manually"))
                         .font(.hubButton)
                 }
                 .foregroundStyle(HubColor.accent)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Enter pairing address manually")
+            .accessibilityLabel(L10n.text("Enter pairing address manually"))
 
             if manualAddressExpanded {
                 DeviceTextField(
@@ -287,8 +291,8 @@ struct WiFiConnectionView: View {
             feedback(for: service.pairPhase)
 
             HubNote(
-                text:
-                    "Keep the pairing dialog open on the phone. The code is single-use and expires when the dialog closes.",
+                text: L10n.text(
+                    "Keep the pairing dialog open on the phone. The code is single-use and expires when the dialog closes."),
                 icon: "number")
         }
     }
@@ -342,12 +346,12 @@ struct WiFiConnectionView: View {
             VStack(alignment: .leading, spacing: 9) {
                 DeviceFeedbackRow(kind: .failure, message: message)
                 HStack(spacing: 8) {
-                    HubActionButton(title: "Try Again", icon: "arrow.clockwise", style: .secondary) {
+                    HubActionButton(title: L10n.text("Try Again"), icon: "arrow.clockwise", style: .secondary) {
                         selectedPairEndpoint = nil
                         service.retryDiscovery()
                     }
                     HubActionButton(
-                        title: "Local Network Settings", icon: "gearshape", style: .quiet
+                        title: L10n.text("Local Network Settings"), icon: "gearshape", style: .quiet
                     ) {
                         DeviceWindowRouter.openLocalNetworkSettings()
                     }
@@ -357,10 +361,10 @@ struct WiFiConnectionView: View {
             HStack(spacing: 9) {
                 DeviceSpinner(size: 14, tint: HubColor.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Searching for devices…")
+                    Text(L10n.text("Searching for devices…"))
                         .font(.hubRowTitle)
                         .foregroundStyle(HubColor.textPrimary)
-                    Text("Keep the phone on the pairing dialog, on the same Wi-Fi as this Mac.")
+                    Text(L10n.text("Keep the phone on the pairing dialog, on the same Wi-Fi as this Mac."))
                         .font(.hubCaption)
                         .foregroundStyle(HubColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -382,11 +386,10 @@ struct WiFiConnectionView: View {
 
     private var discoverySummary: String {
         switch service.discoveryPhase {
-        case .searching: return "Searching…"
+        case .searching: return L10n.text("Searching…")
         case .found:
-            return service.discoveredDevices.count == 1
-                ? "1 available" : "\(service.discoveredDevices.count) available"
-        case .failed: return "Search failed"
+            return L10n.format("%d available", service.discoveredDevices.count)
+        case .failed: return L10n.text("Search failed")
         case .idle: return ""
         }
     }
@@ -430,10 +433,12 @@ struct WiFiConnectionView: View {
 
     // MARK: - IP address
 
-    private static let ipSteps = [
-        "Use this for a phone already enabled for TCP/IP debugging (adb tcpip 5555).",
-        "Enter the phone's IP address and port. IPv4 and bracketed IPv6 are supported.",
-    ]
+    private static var ipSteps: [String] {
+        [
+            L10n.text("Use this for a phone already enabled for TCP/IP debugging (adb tcpip 5555)."),
+            L10n.text("Enter the phone's IP address and port. IPv4 and bracketed IPv6 are supported."),
+        ]
+    }
 
     private var ipValidation: Result<WirelessEndpoint, WirelessEndpoint.AddressError>? {
         let trimmed = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -463,7 +468,7 @@ struct WiFiConnectionView: View {
                     }
                 )
                 HubActionButton(
-                    title: ipBusy ? "Connecting…" : "Connect",
+                    title: ipBusy ? L10n.text("Connecting…") : L10n.text("Connect"),
                     icon: nil,
                     style: .primary,
                     enabled: ipInputValid && !ipBusy
@@ -490,7 +495,7 @@ struct WiFiConnectionView: View {
 
             if !wirelessDevices.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    DeviceCardLabel(text: "Connected over Wi-Fi")
+                    DeviceCardLabel(text: L10n.text("Connected over Wi-Fi"))
                     VStack(spacing: 4) {
                         ForEach(wirelessDevices) { device in
                             HStack(spacing: 10) {
@@ -505,7 +510,7 @@ struct WiFiConnectionView: View {
                                 }
                                 Spacer(minLength: 8)
                                 HubActionButton(
-                                    title: "Disconnect", style: .destructive
+                                    title: L10n.text("Disconnect"), style: .destructive
                                 ) {
                                     service.disconnect(deviceID: device.id)
                                 }
@@ -525,17 +530,17 @@ struct WiFiConnectionView: View {
 
             if wirelessDevices.isEmpty {
                 HubNote(
-                    text:
-                        "Wireless debugging must be on. If the port changes after a reboot, check it again on the phone.",
+                    text: L10n.text(
+                        "Wireless debugging must be on. If the port changes after a reboot, check it again on the phone."),
                     icon: "info.circle")
             } else {
                 HubNote(
-                    text:
-                        "Disconnect drops this wireless transport only. The phone stays remembered for automatic reconnects.",
+                    text: L10n.text(
+                        "Disconnect drops this wireless transport only. The phone stays remembered for automatic reconnects."),
                     icon: "info.circle")
             }
 
-            Text("Equivalent to adb connect <address>")
+            Text(L10n.text("Equivalent to adb connect <address>"))
                 .font(.hubMono)
                 .foregroundStyle(HubColor.textTertiary)
                 .padding(.leading, 2)
@@ -612,7 +617,7 @@ private struct CompanionPanel: View {
                     Text("AndroLaunch Comp")
                         .font(.hubCardTitle)
                         .foregroundStyle(HubColor.textPrimary)
-                    Text(deviceName.map { "Phone bridge for \($0)" } ?? "Phone-side bridge")
+                    Text(deviceName.map { L10n.format("Phone bridge for %@", $0) } ?? L10n.text("Phone-side bridge"))
                         .font(.hubCardSubtitle)
                         .foregroundStyle(HubColor.textSecondary)
                         .lineLimit(1)
@@ -621,8 +626,8 @@ private struct CompanionPanel: View {
                 HubPill(text: stateBadge.text, tint: stateBadge.tint)
             }
 
-            Text(
-                "Adds the phone-side channel AndroLaunch uses for calls, notifications, clipboard and storage. It is bundled with this Mac app and installed over ADB — no account, no cloud."
+            Text(L10n.text(
+                "Adds the phone-side channel AndroLaunch uses for calls, notifications, clipboard and storage. It is bundled with this Mac app and installed over ADB — no account, no cloud.")
             )
             .font(.hubRowSubtitle)
             .foregroundStyle(HubColor.textSecondary)
@@ -630,27 +635,27 @@ private struct CompanionPanel: View {
 
             DeviceSteps(
                 steps: [
-                    "Connect and authorize the phone over USB or Wi-Fi.",
-                    "Install AndroLaunch Comp — the APK is inside this app, nothing is downloaded.",
-                    "Leave the companion running; phone features use it automatically.",
+                    L10n.text("Connect and authorize the phone over USB or Wi-Fi."),
+                    L10n.text("Install AndroLaunch Comp — the APK is inside this app, nothing is downloaded."),
+                    L10n.text("Leave the companion running; phone features use it automatically."),
                 ],
                 compact: true)
 
             HStack(alignment: .top, spacing: 12) {
                 DeviceQRCode(payload: Self.projectURL, size: 104)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Project page")
+                    Text(L10n.text("Project page"))
                         .font(.hubRowTitle)
                         .foregroundStyle(HubColor.textPrimary)
-                    Text("Scan to open the AndroLaunch project page on your phone.")
+                    Text(L10n.text("Scan to open the AndroLaunch project page on your phone."))
                         .font(.hubCaption)
                         .foregroundStyle(HubColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("There is no App Store listing; the companion APK ships inside the Mac app.")
+                    Text(L10n.text("There is no App Store listing; the companion APK ships inside the Mac app."))
                         .font(.hubCaption)
                         .foregroundStyle(HubColor.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open on this Mac") { onOpenProject() }
+                    Button(L10n.text("Open on this Mac")) { onOpenProject() }
                         .buttonStyle(.plain)
                         .font(.hubCaption)
                         .foregroundStyle(HubColor.accent)
@@ -667,10 +672,10 @@ private struct CompanionPanel: View {
             case .idle:
                 EmptyView()
             case .installing:
-                DeviceFeedbackRow(kind: .working, message: "Installing AndroLaunch Comp over ADB…")
+                DeviceFeedbackRow(kind: .working, message: L10n.text("Installing AndroLaunch Comp over ADB…"))
             case .success:
                 DeviceFeedbackRow(
-                    kind: .success, message: "Installed. The companion is ready on the phone.")
+                    kind: .success, message: L10n.text("Installed. The companion is ready on the phone."))
             case .failure(let message):
                 DeviceFeedbackRow(kind: .failure, message: message)
             }
@@ -685,7 +690,7 @@ private struct CompanionPanel: View {
                     onInstall()
                 }
                 HubActionButton(
-                    title: "Check Status",
+                    title: L10n.text("Check Status"),
                     icon: "arrow.clockwise",
                     style: .secondary,
                     enabled: deviceName != nil && installPhase != .installing
@@ -695,32 +700,32 @@ private struct CompanionPanel: View {
             }
 
             HubNote(
-                text:
-                    "Needs an authorized device. Install runs adb install -r with the APK bundled in this build; phone permissions stay opt-in in the companion.",
+                text: L10n.text(
+                    "Needs an authorized device. Install runs adb install -r with the APK bundled in this build; phone permissions stay opt-in in the companion."),
                 icon: "info.circle")
         }
     }
 
     private var installTitle: String {
         switch state {
-        case .notInstalled: return "Install AndroLaunch Comp"
-        case .ready, .stopped: return "Reinstall Companion"
-        default: return "Install AndroLaunch Comp"
+        case .notInstalled: return L10n.text("Install AndroLaunch Comp")
+        case .ready, .stopped: return L10n.text("Reinstall Companion")
+        default: return L10n.text("Install AndroLaunch Comp")
         }
     }
 
     private var stateBadge: (text: String, tint: Color) {
         switch state {
         case .unknown:
-            return ("Not checked", HubColor.textSecondary)
+            return (L10n.text("Not checked"), HubColor.textSecondary)
         case .notInstalled:
-            return ("Not installed", HubColor.warning)
+            return (L10n.text("Not installed"), HubColor.warning)
         case .stopped:
-            return ("Not running", HubColor.warning)
+            return (L10n.text("Not running"), HubColor.warning)
         case .ready(let version):
-            return ("Ready · \(version)", HubColor.success)
+            return (L10n.format("Ready · %@", version), HubColor.success)
         case .failed:
-            return ("Unavailable", HubColor.danger)
+            return (L10n.text("Unavailable"), HubColor.danger)
         }
     }
 
@@ -728,12 +733,12 @@ private struct CompanionPanel: View {
         switch state {
         case .unknown:
             return deviceName == nil
-                ? "Connect a device first, then check its companion status."
-                : "Check status to see whether AndroLaunch Comp is installed and running."
+                ? L10n.text("Connect a device first, then check its companion status.")
+                : L10n.text("Check status to see whether AndroLaunch Comp is installed and running.")
         case .notInstalled:
-            return "AndroLaunch Comp isn't installed on this phone yet."
+            return L10n.text("AndroLaunch Comp isn't installed on this phone yet.")
         case .stopped:
-            return "Installed, but the foreground service isn't running. Check status to start it."
+            return L10n.text("Installed, but the foreground service isn't running. Check status to start it.")
         case .ready:
             return nil
         case .failed(let message):

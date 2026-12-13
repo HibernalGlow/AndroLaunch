@@ -94,8 +94,8 @@ struct DashboardNotificationsView: View {
                 syncOffState
             }
             HubNote(
-                text:
-                    "Sensitive apps, locked-phone content and ongoing notifications never leave the phone.",
+                text: L10n.text(
+                    "Sensitive apps, locked-phone content and ongoing notifications never leave the phone."),
                 icon: "lock")
         }
         .onAppear(perform: handleAppear)
@@ -158,7 +158,7 @@ struct DashboardNotificationsView: View {
     private var recentlyCanceledSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(
-                title: "Recently Canceled \(recentlyCanceled.count)",
+                title: L10n.format("Recently Canceled %d", recentlyCanceled.count),
                 expanded: $canceledExpanded,
                 close: nil)
             if canceledExpanded {
@@ -259,9 +259,9 @@ struct DashboardNotificationsView: View {
     }
 
     private var syncStatus: String {
-        if isPreview { return "Mirroring" }
-        guard let device else { return "No phone connected" }
-        if !device.isConnected { return "Offline — reconnect the phone" }
+        if isPreview { return L10n.text("Mirroring") }
+        guard let device else { return L10n.text("No phone connected") }
+        if !device.isConnected { return L10n.text("Offline — reconnect the phone") }
         return mirror.statusText(for: device)
     }
 
@@ -275,7 +275,7 @@ struct DashboardNotificationsView: View {
                     .foregroundStyle(secondaryText)
                     .frame(width: 16)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(device?.name ?? "No phone connected")
+                    Text(device?.name ?? L10n.text("No phone connected"))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(primaryText)
                         .lineLimit(1)
@@ -285,11 +285,11 @@ struct DashboardNotificationsView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                Text("Sync to Mac")
+                Text(L10n.text("Sync to Mac"))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(secondaryText)
                 NotificationNeutralSwitch(isOn: syncBinding, disabled: device == nil)
-                    .accessibilityLabel("Sync notifications to the Mac")
+                    .accessibilityLabel(L10n.text("Sync notifications to the Mac"))
             }
         }
     }
@@ -299,7 +299,7 @@ struct DashboardNotificationsView: View {
     private var visibleSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(
-                title: "Showing \(sections.visible.count)",
+                title: L10n.format("Showing %d", sections.visible.count),
                 expanded: $showingExpanded,
                 close: {
                     withAnimation(.easeOut(duration: 0.16)) { cleared = true }
@@ -315,7 +315,7 @@ struct DashboardNotificationsView: View {
     private var hiddenSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(
-                title: "Hidden \(sections.hidden.count)",
+                title: L10n.format("Hidden %d", sections.hidden.count),
                 expanded: $hiddenExpanded,
                 close: nil)
             if hiddenExpanded {
@@ -346,7 +346,7 @@ struct DashboardNotificationsView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
-            .accessibilityHint(expanded.wrappedValue ? "Collapse" : "Expand")
+            .accessibilityHint(expanded.wrappedValue ? L10n.text("Collapse") : L10n.text("Expand"))
 
             Spacer(minLength: 6)
 
@@ -363,8 +363,8 @@ struct DashboardNotificationsView: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .help("Clear the list from the dashboard. Notifications stay on the phone.")
-                .accessibilityLabel("Clear notification list")
+                .help(L10n.text("Clear the list from the dashboard. Notifications stay on the phone."))
+                .accessibilityLabel(L10n.text("Clear notification list"))
             }
         }
         .padding(.horizontal, 2)
@@ -454,8 +454,8 @@ struct DashboardNotificationsView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(expanded ? "Collapse notifications" : "Show all notifications from this app")
-            .accessibilityLabel(expanded ? "Collapse \(group.displayName)" : "Expand \(group.displayName)")
+            .help(expanded ? L10n.text("Collapse notifications") : L10n.text("Show all notifications from this app"))
+            .accessibilityLabel(expanded ? L10n.format("Collapse %@", group.displayName) : L10n.format("Expand %@", group.displayName))
 
             accessory(group)
         }
@@ -467,7 +467,7 @@ struct DashboardNotificationsView: View {
             let initial = group.items.first?.senderInitial
         {
             SenderAvatar(initial: initial, size: 28)
-                .accessibilityLabel("From \(sender)")
+                .accessibilityLabel(L10n.format("From %@", sender))
         } else if group.count > 1 {
             NotificationAppIcon(
                 packageName: group.packageName,
@@ -494,7 +494,7 @@ struct DashboardNotificationsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .lineLimit(fullBody ? 6 : 2)
             } else if item.title == nil && item.body == nil {
-                Text("(No displayable content)")
+                Text(L10n.text("(No displayable content)"))
                     .font(.system(size: 11))
                     .foregroundStyle(tertiaryText)
             }
@@ -513,22 +513,22 @@ struct DashboardNotificationsView: View {
             HStack(spacing: 5) {
                 Spacer(minLength: 0)
                 if item.canDismiss {
-                    NotificationGlassPill(title: "Delete", icon: "trash") {
+                    NotificationGlassPill(title: L10n.text("Delete"), icon: "trash") {
                         delete(item)
                     }
                 }
                 if let readIndex = item.readActionIndex {
-                    NotificationGlassPill(title: "Mark as read", icon: "checkmark") {
+                    NotificationGlassPill(title: L10n.text("Mark as read"), icon: "checkmark") {
                         markAsRead(item, actionIndex: readIndex)
                     }
                 }
                 NotificationGlassPill(
-                    title: "Reply", icon: "arrowshape.turn.up.left",
+                    title: L10n.text("Reply"), icon: "arrowshape.turn.up.left",
                     enabled: item.hasReply && !isPreview
                 ) {
                     beginReply(item)
                 }
-                NotificationGlassPill(title: "Open", icon: "arrow.up.forward.app") {
+                NotificationGlassPill(title: L10n.text("Open"), icon: "arrow.up.forward.app") {
                     open(item)
                 }
             }
@@ -538,7 +538,7 @@ struct DashboardNotificationsView: View {
 
     private func replyComposer(_ item: NotificationDisplayItem) -> some View {
         HStack(spacing: 6) {
-            TextField("Reply…", text: $replyText)
+            TextField(L10n.text("Reply…"), text: $replyText)
                 .textFieldStyle(.plain)
                 .font(.system(size: 11.5))
                 .foregroundStyle(primaryText)
@@ -552,13 +552,13 @@ struct DashboardNotificationsView: View {
                         .hubGlassSurface(cornerRadius: 8)
                 }
             NotificationGlassPill(
-                title: isSendingReply ? "Sending…" : "Send",
+                title: isSendingReply ? L10n.text("Sending…") : L10n.text("Send"),
                 icon: "paperplane",
                 enabled: !trimmedReply.isEmpty && !isSendingReply
             ) {
                 sendReply(item)
             }
-            NotificationGlassPill(title: "Cancel", icon: nil, enabled: true) {
+            NotificationGlassPill(title: L10n.text("Cancel"), icon: nil, enabled: true) {
                 cancelReply()
             }
         }
@@ -605,7 +605,7 @@ struct DashboardNotificationsView: View {
                             .background(Capsule().fill(HubColor.controlTrack))
                     }
                 }
-                Text("(No displayable content)")
+                Text(L10n.text("(No displayable content)"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(tertiaryText)
             }
@@ -626,9 +626,9 @@ struct DashboardNotificationsView: View {
         HubCard {
             HubEmptyState(
                 icon: "bell.slash",
-                title: "Notifications stay on the phone",
-                subtitle:
-                    "Turn on Sync to Mac to read them here. Nothing is read or mirrored until you do.")
+                title: L10n.text("Notifications stay on the phone"),
+                subtitle: L10n.text(
+                    "Turn on Sync to Mac to read them here. Nothing is read or mirrored until you do."))
         }
     }
 
@@ -636,8 +636,8 @@ struct DashboardNotificationsView: View {
         HubCard {
             HubEmptyState(
                 icon: "bell",
-                title: "No notifications right now",
-                subtitle: "New notifications appear here without leaving the phone.")
+                title: L10n.text("No notifications right now"),
+                subtitle: L10n.text("New notifications appear here without leaving the phone."))
         }
     }
 
@@ -645,13 +645,13 @@ struct DashboardNotificationsView: View {
         HubCard {
             HubEmptyState(
                 icon: "bell.slash",
-                title: "List cleared from the dashboard",
-                subtitle:
-                    "Notifications are still on the phone. New ones appear here automatically.")
+                title: L10n.text("List cleared from the dashboard"),
+                subtitle: L10n.text(
+                    "Notifications are still on the phone. New ones appear here automatically."))
             Button {
                 withAnimation(.easeOut(duration: 0.16)) { cleared = false }
             } label: {
-                Text("Show again")
+                Text(L10n.text("Show again"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(secondaryText)
                     .padding(.horizontal, 12)
@@ -672,7 +672,7 @@ struct DashboardNotificationsView: View {
     private func open(_ item: NotificationDisplayItem) {
         guard !isPreview, let device else { return }
         guard ADBService.isSafePackageIdentifier(item.packageName) else {
-            report("That notification has no launchable app behind it.", isError: true)
+            report(L10n.text("That notification has no launchable app behind it."), isError: true)
             return
         }
         DependencyContainer.shared.adb.launchPackageOnDevice(
@@ -680,9 +680,9 @@ struct DashboardNotificationsView: View {
         ) { success in
             DispatchQueue.main.async {
                 if success {
-                    report("Opened \(displayName(for: item.packageName)) on \(device.name).")
+                    report(L10n.format("Opened %@ on %@.", displayName(for: item.packageName), device.name))
                 } else {
-                    report("The phone couldn't open that app.", isError: true)
+                    report(L10n.text("The phone couldn't open that app."), isError: true)
                 }
             }
         }
@@ -695,12 +695,12 @@ struct DashboardNotificationsView: View {
         ) { success, message in
             DispatchQueue.main.async {
                 if success {
-                    report("Deleted on \(device.name).")
+                    report(L10n.format("Deleted on %@.", device.name))
                     rememberCanceled(item)
                     removedKeys.insert(item.key)
                     refreshRecords()
                 } else {
-                    report(message ?? "The notification may already be gone.", isError: true)
+                    report(message ?? L10n.text("The notification may already be gone."), isError: true)
                 }
             }
         }
@@ -713,10 +713,10 @@ struct DashboardNotificationsView: View {
         ) { success, message in
             DispatchQueue.main.async {
                 if success {
-                    report("Marked as read on \(device.name).")
+                    report(L10n.format("Marked as read on %@.", device.name))
                 } else {
                     report(
-                        Self.actionFailureText(message, action: "mark it as read"),
+                        Self.actionFailureText(message, action: L10n.text("mark it as read")),
                         isError: true)
                 }
             }
@@ -754,7 +754,7 @@ struct DashboardNotificationsView: View {
             DispatchQueue.main.async {
                 isSendingReply = false
                 if success {
-                    report("Reply sent from \(device.name).")
+                    report(L10n.format("Reply sent from %@.", device.name))
                     cancelReply()
                 } else {
                     report(
@@ -779,16 +779,16 @@ struct DashboardNotificationsView: View {
     /// Turns a companion action failure into copy people can act on.
     static func actionFailureText(_ message: String?, action: String) -> String {
         guard let message, !message.isEmpty else {
-            return "The phone didn't let us \(action) this notification."
+            return L10n.format("The phone didn't let us %@ this notification.", action)
         }
         if message.contains("unknown_command") {
-            return "Update AndroLaunch Comp on the phone to \(action) from the Mac."
+            return L10n.format("Update AndroLaunch Comp on the phone to %@ from the Mac.", action)
         }
         if message == "no_action" {
-            return "This app doesn't expose that action. Open it on the phone instead."
+            return L10n.text("This app doesn't expose that action. Open it on the phone instead.")
         }
         if message == "gone" {
-            return "That notification is no longer on the phone."
+            return L10n.text("That notification is no longer on the phone.")
         }
         return message
     }
@@ -913,7 +913,7 @@ private struct NotificationNeutralSwitch: View {
         }
         .buttonStyle(.plain)
         .disabled(disabled)
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(isOn ? L10n.text("On") : L10n.text("Off"))
     }
 }
 

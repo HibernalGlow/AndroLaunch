@@ -15,6 +15,24 @@
 import AppKit
 import SwiftUI
 
+// Host the same controls as Quick Actions without entering NSMenu's modal tracking loop.
+private struct DashboardBrightnessView: NSViewRepresentable {
+    let control: DeviceBrightness
+
+    func makeNSView(context: Context) -> NSStackView {
+        let automatic = BrightnessMenuItemView.makeAutoSwitch(control)
+        let slider = BrightnessMenuItemView(control: control, autoSwitch: automatic)
+        let stack = NSStackView(views: [automatic, slider])
+        stack.orientation = .vertical
+        stack.alignment = .width
+        stack.distribution = .fillEqually
+        stack.spacing = 0
+        return stack
+    }
+
+    func updateNSView(_ stack: NSStackView, context: Context) {}
+}
+
 struct DeviceDashboardView: View {
     @ObservedObject private var store: HubStore
     @ObservedObject private var mirror = NotificationMirror.shared
@@ -36,6 +54,10 @@ struct DeviceDashboardView: View {
     @State private var meldHelpShown = false
     @State private var featurePage: PanelFeaturePage?
     @State private var showTools = false
+    @State private var showBrightness = false
+    @State private var renaming: AndroidDevice?
+    @State private var draftName = ""
+    @FocusState private var editingName: Bool
     @State private var hoveredTab: DeviceDashboardTab?
 
     @Environment(\.hubSnapshotMode) private var snapshotMode
@@ -142,10 +164,38 @@ struct DeviceDashboardView: View {
                     .padding(.top, isPanelMode ? 4 : 2)
                     .padding(.bottom, 10)
                 deviceHeader
+                if let target = renaming {
+                    HStack {
+                        TextField(target.name, text: $draftName)
+                            .focused($editingName)
+                            .onSubmit { saveName(target) }
+                            .onAppear { editingName = true }
+                        Button { saveName(target) } label: { Image(systemName: "checkmark") }
+                            .help(L10n.text("Save"))
+                        Button { renaming = nil } label: { Image(systemName: "xmark") }
+                            .help(L10n.text("Cancel"))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
+                    .onChange(of: device?.stableID) { renaming = nil }
+                }
+                if showBrightness, let device, device.isConnected, let panelActions {
+                    if let control = panelActions.brightnessControl(device.id) {
+                        DashboardBrightnessView(control: control)
+                            .id(ObjectIdentifier(control))
+                            .id(language)
+                            .frame(height: 60)
+                            .padding(.horizontal, 6)
+                            .padding(.bottom, 6)
+                            .onAppear { control.refresh() }
+                    } else {
+                        Text(L10n.text("Device disconnected")).padding(.bottom, 8)
+                    }
+                }
                 Rectangle()
                     .fill(HubColor.stroke)
                     .frame(height: 1)
-                content
+                content.id("\(device?.id ?? "")-\(language)")
                 if snapshotMode && isPanelMode {
                     Spacer(minLength: 0)
                 }
@@ -220,7 +270,7 @@ struct DeviceDashboardView: View {
     }
 
     private var deviceSubtitle: String {
-        guard let device else { return "Connect a phone to get started" }
+        guard let device else { return L10n.text("Connect a phone to get started") }
         var parts: [String] = []
         if let version = device.androidVersion, !version.isEmpty {
             parts.append("Android \(version)")
@@ -243,7 +293,7 @@ struct DeviceDashboardView: View {
                 .font(.system(size: isPanelMode ? 20 : 17, weight: .bold))
                 .foregroundStyle(glassMode ? HubColor.glassTextPrimary : HubColor.textPrimary)
             Spacer(minLength: 6)
-            transportPill
+            devicePicker { transportPill }.fixedSize()
             if isPanelMode {
                 toolsButton
             }
@@ -259,29 +309,104 @@ struct DeviceDashboardView: View {
     }
 
     /// Device row + Frame Mode control, below the tabs.
+    @AppStorage(L10n.key) private var language = L10n.defaultLanguage
+
+    private func saveName(_ target: AndroidDevice) {
+        store.rename(target, to: draftName)
+        renaming = nil
+    }
+
+    private func devicePicker<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        Menu {
+            ForEach(store.connectedDevices) { candidate in
+                Button {
+                    store.select(candidate)
+                } label: {
+                    let transport = candidate.isWirelessTransport ? "Wi-Fi" : "USB"
+                    let details = candidate.codeName ?? candidate.model ?? candidate.id
+                    let pin = store.preferredID == candidate.stableID ? " · " + L10n.text("Preferred") : ""
+                    let title = "\(store.displayName(candidate)) · \(details) · \(transport)\(pin)"
+                    if candidate.id == device?.id {
+                        SwiftUI.Label(title, systemImage: "checkmark")
+                    } else {
+                        Text(verbatim: title)
+                    }
+                }
+            }
+            Divider()
+            if let device, device.isConnected {
+                if store.preferredID != device.stableID {
+                    Button(L10n.text("Pin current device")) { store.pin(device) }
+                }
+                Button(L10n.text("Rename current device…")) {
+                    draftName = store.displayName(device)
+                    renaming = device
+                }
+                if store.displayName(device) != device.name {
+                    Button(L10n.text("Restore device name")) { store.rename(device, to: "") }
+                }
+            }
+            if store.preferredID != nil {
+                Button(L10n.text("Unpin preferred device")) { store.pin(nil) }
+            }
+            Button(L10n.text("Refresh Devices")) { store.refresh() }
+            Divider()
+            Picker(L10n.text("Language"), selection: $language) {
+                Text(verbatim: "简体中文").tag("zh-Hans")
+                Text(verbatim: "English").tag("en")
+            }
+            .pickerStyle(.menu)
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityLabel(L10n.text("Switch device"))
+        .help(L10n.text("Switch device"))
+    }
+
     private var deviceHeader: some View {
         HStack(spacing: 9) {
-            HubIconTile(
-                systemName: device?.isWirelessTransport == true ? "wifi" : "iphone.gen3",
-                tint: isConnected ? HubColor.success : HubColor.warning,
-                size: 28)
+            devicePicker {
+                HStack(spacing: 7) {
+                    HubIconTile(
+                        systemName: device?.isWirelessTransport == true ? "wifi" : "iphone.gen3",
+                        tint: isConnected ? HubColor.success : HubColor.warning,
+                        size: 28)
 
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(device?.name ?? "No phone connected")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(
-                            glassMode ? HubColor.glassTextPrimary : HubColor.textPrimary)
-                        .lineLimit(1)
-                    if isConnected { HubStatusDot(size: 6) }
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(device.map(store.displayName) ?? L10n.text("No phone connected"))
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(
+                                    glassMode ? HubColor.glassTextPrimary : HubColor.textPrimary)
+                                .lineLimit(1)
+                            if isConnected { HubStatusDot(size: 6) }
+                        }
+                        Text(deviceSubtitle)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(
+                                glassMode ? HubColor.glassTextSecondary : HubColor.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Image(systemName: "chevron.down").font(.caption2)
+                    Spacer(minLength: 0)
                 }
-                Text(deviceSubtitle)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(
-                        glassMode ? HubColor.glassTextSecondary : HubColor.textSecondary)
-                    .lineLimit(1)
             }
-            Spacer(minLength: 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if isPanelMode, isConnected {
+                Button {
+                    showBrightness.toggle()
+                } label: {
+                    Image(systemName: showBrightness ? "sun.max.fill" : "sun.max")
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L10n.text("Screen brightness"))
+                .accessibilityLabel(L10n.text("Screen brightness"))
+            }
             meldModeControl
         }
         .padding(.horizontal, isPanelMode ? 14 : 16)
@@ -309,14 +434,14 @@ struct DeviceDashboardView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("Tools: mirror controls, storage, Finder, clipboard")
-        .accessibilityLabel("Toggle tools")
+        .help(L10n.text("Tools: mirror controls, storage, Finder, clipboard"))
+        .accessibilityLabel(L10n.text("Toggle tools"))
         .accessibilityValue(showTools ? "Expanded" : "Collapsed")
     }
 
     private var transportPill: some View {
         HubPill(
-            text: isConnected ? (device?.isWirelessTransport == true ? "Wi-Fi" : "USB") : "Offline",
+            text: isConnected ? (device?.isWirelessTransport == true ? "Wi-Fi" : "USB") : L10n.text("Offline"),
             tint: HubColor.textSecondary,
             icon: device?.isWirelessTransport == true ? "wifi" : "cable.connector")
     }
@@ -329,7 +454,7 @@ struct DeviceDashboardView: View {
                     meldModeAvailable
                         ? (glassMode ? HubColor.glassTextSecondary : HubColor.textSecondary)
                         : (glassMode ? HubColor.glassTextTertiary : HubColor.textTertiary))
-            Text("Frame Mode")
+            Text(L10n.text("Frame Mode"))
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -341,7 +466,7 @@ struct DeviceDashboardView: View {
             meldHelpButton
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Frame Mode")
+        .accessibilityLabel(L10n.text("Frame Mode"))
     }
 
     private var meldHelpButton: some View {
@@ -359,8 +484,8 @@ struct DeviceDashboardView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("What Frame Mode needs")
-        .accessibilityLabel("Frame Mode requirements")
+        .help(L10n.text("What Frame Mode needs"))
+        .accessibilityLabel(L10n.text("Frame Mode requirements"))
 
         return Group {
             if isPanelMode {
@@ -377,21 +502,21 @@ struct DeviceDashboardView: View {
 
     private var meldModeHelp: some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text("Frame Mode")
+            Text(L10n.text("Frame Mode"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(HubColor.textPrimary)
-            Text("Open your Android apps in their own windows on the Mac instead of mirroring the whole phone.")
+            Text(L10n.text("Open your Android apps in their own windows on the Mac instead of mirroring the whole phone."))
                 .font(.system(size: 11.5))
                 .foregroundStyle(HubColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if meldModeAvailable {
-                Text("Ready on this phone: it runs Android 14 or later, so each app gets a dedicated virtual display.")
+                Text(L10n.text("Ready on this phone: it runs Android 14 or later, so each app gets a dedicated virtual display."))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(
                         glassMode ? HubColor.glassTextSecondary : HubColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("This feature requires an Android 14 device. Older phones mirror the main display instead.")
+                Text(L10n.text("This feature requires an Android 14 device. Older phones mirror the main display instead."))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(
                         glassMode ? HubColor.glassTextTertiary : HubColor.textTertiary)
@@ -463,7 +588,7 @@ struct DeviceDashboardView: View {
                 Image(systemName: item.icon)
                     .font(.system(size: 10.5, weight: .semibold))
                 if expanded {
-                    Text(item.title)
+                    Text(L10n.text(item.title))
                         .font(.system(size: 10.5, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize()
@@ -507,7 +632,7 @@ struct DeviceDashboardView: View {
         .animation(
             reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86),
             value: expanded)
-        .accessibilityLabel(item.title)
+        .accessibilityLabel(L10n.text(item.title))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 
@@ -648,25 +773,13 @@ struct DeviceDashboardView: View {
 
 /// Small section label used by every dashboard tab. Kept here so the tabs share
 /// one rhythm without each importing a component file of its own.
-/// The menu-bar status icon reused inside the expanded panel (template image so
-/// it matches the monochrome header). Falls back to the same grid symbol the
-/// status item uses when the asset is unavailable.
 struct MenuBarGlyph: View {
     var size: CGFloat = 30
 
     var body: some View {
-        Group {
-            if let icon = NSImage(named: "MenuIcons") {
-                Image(nsImage: icon)
-                    .resizable()
-                    .renderingMode(.template)
-                    .interpolation(.high)
-            } else {
-                Image(systemName: "square.grid.3x3.fill")
-                    .font(.system(size: size * 0.46, weight: .semibold))
-            }
-        }
-        .foregroundStyle(HubColor.textPrimary)
+        Image(systemName: "iphone.gen3")
+            .font(.system(size: size * 0.66, weight: .semibold))
+            .foregroundStyle(HubColor.textPrimary)
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
         .overlay(
@@ -688,7 +801,7 @@ struct DashboardSectionHeader<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title.uppercased())
+            Text(L10n.text(title).uppercased())
                 .font(.hubSectionLabel)
                 .tracking(0.9)
                 .foregroundStyle(

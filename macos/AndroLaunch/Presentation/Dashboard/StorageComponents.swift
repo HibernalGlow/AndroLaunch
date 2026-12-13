@@ -90,7 +90,7 @@ struct StorageOverviewCard: View {
     private var resolvedDeviceName: String {
         deviceName
             ?? HubStore.shared.devices.first(where: { $0.id == deviceID })?.name
-            ?? "Android device"
+            ?? L10n.text("Android device")
     }
 
     // MARK: Header
@@ -106,7 +106,7 @@ struct StorageOverviewCard: View {
                 .lineLimit(1)
             Spacer(minLength: 4)
             if snapshot?.isPartial == true {
-                HubPill(text: "Partial", tint: HubColor.warning, icon: "exclamationmark.circle.fill")
+                HubPill(text: L10n.text("Partial"), tint: HubColor.warning, icon: "exclamationmark.circle.fill")
             }
         }
     }
@@ -117,7 +117,7 @@ struct StorageOverviewCard: View {
         HStack(alignment: .top, spacing: 11) {
             HubIconTile(systemName: "internaldrive.fill", size: 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text("File management")
+                Text(L10n.text("File management"))
                     .font(.hubCardTitle)
                     .foregroundStyle(HubColor.textPrimary)
                 Text(capacityText)
@@ -132,7 +132,7 @@ struct StorageOverviewCard: View {
                     .foregroundStyle(HubColor.textPrimary)
                     .monospacedDigit()
             } else if let snapshot, snapshot.totalBytes == 0 {
-                Text("Reading…")
+                Text(L10n.text("Reading…"))
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textTertiary)
             }
@@ -141,12 +141,12 @@ struct StorageOverviewCard: View {
 
     private var capacityText: String {
         if let snapshot {
-            return "Used \(PhoneFormat.bytes(snapshot.usedBytes)), total \(PhoneFormat.bytes(snapshot.totalBytes))"
+            return L10n.format("Used %@, total %@", PhoneFormat.bytes(snapshot.usedBytes), PhoneFormat.bytes(snapshot.totalBytes))
         }
         if let error = service.lastError, !error.isEmpty {
             return error
         }
-        return service.isLoading ? "Reading storage…" : "Storage is not available."
+        return service.isLoading ? L10n.text("Reading storage…") : L10n.text("Storage is not available.")
     }
 
     // MARK: Category strip
@@ -214,7 +214,7 @@ struct StorageOverviewCard: View {
                 .foregroundStyle(HubColor.textTertiary)
                 .padding(.top, 1)
             Text(
-                "Finder mirror: folders are copied locally to ~/AndroLaunch. A system File Provider mount is a signed extension and ships separately."
+                L10n.text("Finder mirror: folders are copied locally to ~/AndroLaunch. A system File Provider mount is a signed extension and ships separately.")
             )
             .font(.hubCaption)
             .foregroundStyle(HubColor.textTertiary)
@@ -250,17 +250,17 @@ struct StorageOverviewCard: View {
                 systemName: scope.icon,
                 tint: enabled ? HubColor.accent : HubColor.textTertiary,
                 size: 28)
-            Text(scope.title)
+            Text(L10n.text(scope.title))
                 .font(.hubRowTitle)
                 .foregroundStyle(enabled ? HubColor.textPrimary : HubColor.textTertiary)
                 .lineLimit(1)
             if scope == .sdCard, !enabled {
-                Text("No SD card")
+                Text(L10n.text("No SD card"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(HubColor.textTertiary)
             } else if mountOnly {
                 ScopeActionButton(
-                    title: "Mount",
+                    title: L10n.text("Mount"),
                     icon: "arrow.up.to.line",
                     enabled: enabled,
                     accessibilityLabel: "Mount \(scope.title) in Finder"
@@ -270,7 +270,7 @@ struct StorageOverviewCard: View {
             } else {
                 HStack(spacing: 5) {
                     ScopeActionButton(
-                        title: "Open",
+                        title: L10n.text("Open"),
                         icon: nil,
                         enabled: enabled,
                         accessibilityLabel: "Open \(scope.title) in Finder"
@@ -327,7 +327,7 @@ struct StorageOverviewCard: View {
 
             HStack(spacing: 8) {
                 HubActionButton(
-                    title: service.isLoading ? "Reading…" : "Refresh",
+                    title: L10n.text(service.isLoading ? "Reading…" : "Refresh"),
                     icon: "arrow.clockwise",
                     style: .secondary,
                     enabled: !service.isLoading && previewSnapshot == nil
@@ -336,7 +336,7 @@ struct StorageOverviewCard: View {
                     service.load(deviceID: deviceID)
                 }
                 HubActionButton(
-                    title: "Analytics",
+                    title: L10n.text("Analytics"),
                     icon: "chart.pie",
                     style: .quiet
                 ) {
@@ -350,7 +350,7 @@ struct StorageOverviewCard: View {
             }
 
             if let snapshot {
-                Text("Updated \(snapshot.scannedAt.formatted(date: .omitted, time: .shortened))")
+                Text(L10n.format("Updated %@", snapshot.scannedAt.formatted(date: .omitted, time: .shortened)))
                     .font(.system(size: 9.5))
                     .foregroundStyle(HubColor.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .trailing)

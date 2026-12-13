@@ -25,7 +25,7 @@ struct DeviceDashboardStorageView: View {
                 // Deterministic snapshot data: no ADB, no Finder work.
                 StorageOverviewCard(
                     previewSnapshot: .preview,
-                    deviceName: device?.name ?? "Android device")
+                    deviceName: device?.name ?? L10n.text("Android device"))
             } else if let device, device.isConnected {
                 StorageOverviewCard(
                     deviceID: device.id,
@@ -45,7 +45,7 @@ struct DeviceDashboardStorageView: View {
                     })
                 if showAnalytics {
                     VStack(alignment: .leading, spacing: 8) {
-                        DashboardSectionHeader("Storage analytics")
+                        DashboardSectionHeader(L10n.text("Storage analytics"))
                         StorageAnalyticsView(deviceID: device.id, embedded: true)
                     }
                     .padding(.top, 2)
@@ -55,15 +55,15 @@ struct DeviceDashboardStorageView: View {
                     HubEmptyState(
                         icon: "internaldrive",
                         title: device == nil
-                            ? "No phone connected"
-                            : "\(device?.name ?? "The phone") is offline",
-                        subtitle: "File management appears once the phone is connected.")
+                            ? L10n.text("No phone connected")
+                            : L10n.format("%@ is offline", device?.name ?? L10n.text("The phone")),
+                        subtitle: L10n.text("File management appears once the phone is connected."))
                 }
             }
 
             HubNote(
                 text:
-                    "Storage is read over ADB. Finder mirrors are written under Application Support on this Mac and are never uploaded.",
+                    L10n.text("Storage is read over ADB. Finder mirrors are written under Application Support on this Mac and are never uploaded."),
                 icon: "lock")
         }
         .onAppear {
@@ -93,7 +93,7 @@ struct DeviceDashboardStorageView: View {
                     tint: HubColor.textSecondary,
                     size: 28)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Allow storage access")
+                    Text(L10n.text("Allow storage access"))
                         .font(.hubRowTitle)
                         .foregroundStyle(HubColor.textPrimary)
                     Text(access.detailText)
@@ -105,7 +105,7 @@ struct DeviceDashboardStorageView: View {
                 if access.isRequesting {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button("Allow") {
+                    Button(L10n.text("Allow")) {
                         access.requestAccess(deviceID: device.id)
                     }
                     .buttonStyle(.plain)

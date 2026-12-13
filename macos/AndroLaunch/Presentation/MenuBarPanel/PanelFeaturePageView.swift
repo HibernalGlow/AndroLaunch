@@ -19,10 +19,10 @@ enum PanelFeaturePage: String, Identifiable {
 
     var title: String {
         switch self {
-        case .wifi: return "Wi-Fi Connection"
-        case .commands: return "Commands"
-        case .avd: return "Virtual Devices"
-        case .mirrorControls: return "Mirror Controls"
+        case .wifi: return L10n.text("Wi-Fi Connection")
+        case .commands: return L10n.text("Commands")
+        case .avd: return L10n.text("Virtual Devices")
+        case .mirrorControls: return L10n.text("Mirror Controls")
         }
     }
 }
@@ -74,7 +74,7 @@ struct PanelFeaturePageView: View {
                     }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Back")
+            .accessibilityLabel(L10n.text("Back"))
             Text(page.title)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(HubColor.textPrimary)
@@ -87,7 +87,7 @@ struct PanelFeaturePageView: View {
                     .background(Circle().fill(HubColor.cardElevated))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close")
+            .accessibilityLabel(L10n.text("Close"))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -121,11 +121,11 @@ private struct PanelCommandsInlineView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Saved on this Mac")
+                Text(L10n.text("Saved on this Mac"))
                     .font(.hubCaption)
                     .foregroundStyle(HubColor.textSecondary)
                 Spacer()
-                Button(showAdd ? "Close" : "New") {
+                Button(showAdd ? L10n.text("Close") : L10n.text("New")) {
                     withAnimation(.easeOut(duration: 0.16)) { showAdd.toggle() }
                 }
                 .buttonStyle(.plain)
@@ -135,11 +135,11 @@ private struct PanelCommandsInlineView: View {
             if showAdd {
                 HubCard {
                     VStack(spacing: 8) {
-                        TextField("Name", text: $name)
+                        TextField(L10n.text("Name"), text: $name)
                             .textFieldStyle(.roundedBorder)
-                        TextField("adb shell command", text: $script)
+                        TextField(L10n.text("adb shell command"), text: $script)
                             .textFieldStyle(.roundedBorder)
-                        HubActionButton(title: "Save command", icon: "plus", style: .primary) {
+                        HubActionButton(title: L10n.text("Save command"), icon: "plus", style: .primary) {
                             let trimmedName = name.trimmingCharacters(in: .whitespaces)
                             let trimmedScript = script.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !trimmedName.isEmpty, !trimmedScript.isEmpty else { return }
@@ -159,8 +159,8 @@ private struct PanelCommandsInlineView: View {
                 HubCard {
                     HubEmptyState(
                         icon: "apple.terminal",
-                        title: "No saved commands",
-                        subtitle: "Create a command once and run it on this phone from here.")
+                        title: L10n.text("No saved commands"),
+                        subtitle: L10n.text("Create a command once and run it on this phone from here."))
                 }
             } else {
                 VStack(spacing: 0) {
@@ -181,7 +181,7 @@ private struct PanelCommandsInlineView: View {
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 4)
-                            Button("Run") {
+                            Button(L10n.text("Run")) {
                                 let result = surface.runCommand(
                                     command, deviceID: HubStore.shared.selectedDeviceID)
                                 feedback = result.message
@@ -230,10 +230,10 @@ private struct PanelAVDInlineView: View {
                 HubCard {
                     HubEmptyState(
                         icon: "display",
-                        title: "No virtual devices",
+                        title: L10n.text("No virtual devices"),
                         subtitle:
                             viewModel.setupIssue
-                            ?? "Create an AVD in Android Studio, then refresh here.")
+                            ?? L10n.text("Create an AVD in Android Studio, then refresh here."))
                 }
             } else {
                 ForEach(combinedRows, id: \.name) { row in
@@ -248,9 +248,9 @@ private struct PanelAVDInlineView: View {
                                     .font(.hubRowTitle)
                                     .foregroundStyle(HubColor.textPrimary)
                                 Text(
-                                    row.avd?.isRunning == true ? "Running"
-                                        : row.avd?.isStarting == true ? "Starting…"
-                                        : row.avd?.isStopping == true ? "Stopping…" : "Stopped"
+                                    row.avd?.isRunning == true ? L10n.text("Running")
+                                        : row.avd?.isStarting == true ? L10n.text("Starting…")
+                                        : row.avd?.isStopping == true ? L10n.text("Stopping…") : L10n.text("Stopped")
                                 )
                                 .font(.hubCaption)
                                 .foregroundStyle(
@@ -261,7 +261,7 @@ private struct PanelAVDInlineView: View {
                             if row.avd?.isStarting == true || row.avd?.isStopping == true {
                                 ProgressView().controlSize(.small)
                             } else {
-                                Button(row.avd?.isRunning == true ? "Stop" : "Start") {
+                                Button(row.avd?.isRunning == true ? L10n.text("Stop") : L10n.text("Start")) {
                                     if row.avd?.isRunning == true {
                                         viewModel.stopEmulator(avdName: row.name)
                                     } else {
@@ -279,7 +279,7 @@ private struct PanelAVDInlineView: View {
                     }
                 }
             }
-            HubActionButton(title: "Refresh", icon: "arrow.clockwise", style: .quiet) {
+            HubActionButton(title: L10n.text("Refresh"), icon: "arrow.clockwise", style: .quiet) {
                 names = EmulatorInventory.load().avdNames
             }
         }

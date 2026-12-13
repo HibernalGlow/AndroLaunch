@@ -256,7 +256,7 @@ struct MenuBarPanelToolsView: View {
                 .accessibilityElement(children: .combine)
             }
 
-            Text("Finder mirror is a local copy, not a File Provider mount.")
+            Text(L10n.text("Finder mirror is a local copy, not a File Provider mount."))
                 .font(.system(size: 9))
                 .foregroundStyle(tertiaryText)
                 .lineLimit(1)
@@ -268,7 +268,7 @@ struct MenuBarPanelToolsView: View {
         .hubGlassSurface(cornerRadius: 18)
         .shadow(color: .black.opacity(0.28), radius: 22, y: 10)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tools")
+        .accessibilityLabel(L10n.text("Tools"))
         .onAppear {
             if !snapshotMode {
                 surface.refreshVirtualDeviceCount()
@@ -283,7 +283,7 @@ struct MenuBarPanelToolsView: View {
             Image(systemName: "wrench.and.screwdriver.fill")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(secondaryText)
-            Text("Tools")
+            Text(L10n.text("Tools"))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(primaryText)
             Spacer(minLength: 6)
@@ -296,8 +296,8 @@ struct MenuBarPanelToolsView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Close tools")
-            .help("Close")
+            .accessibilityLabel(L10n.text("Close tools"))
+            .help(L10n.text("Close"))
         }
         .padding(.horizontal, 14)
         .padding(.top, 12)
@@ -306,7 +306,7 @@ struct MenuBarPanelToolsView: View {
 
     private func sectionLabel(_ title: String) -> some View {
         HStack {
-            Text(title.uppercased())
+            Text(L10n.text(title).uppercased())
                 .font(.system(size: 9, weight: .semibold))
                 .tracking(0.8)
                 .foregroundStyle(tertiaryText)
@@ -386,11 +386,11 @@ private struct PanelToolRow: View {
                     .foregroundStyle(enabled ? (hovering ? primaryText : secondaryText) : tertiaryText)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
+                    Text(L10n.text(title))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(enabled ? primaryText : tertiaryText)
                         .lineLimit(1)
-                    Text(subtitle)
+                    Text(L10n.text(subtitle))
                         .font(.system(size: 9))
                         .foregroundStyle(secondaryText)
                         .lineLimit(1)
@@ -398,7 +398,7 @@ private struct PanelToolRow: View {
                 }
                 Spacer(minLength: 6)
                 if let badge {
-                    Text(badge)
+                    Text(L10n.text(badge))
                         .font(.system(size: 8.5, weight: .semibold))
                         .foregroundStyle(secondaryText)
                         .padding(.horizontal, 5)

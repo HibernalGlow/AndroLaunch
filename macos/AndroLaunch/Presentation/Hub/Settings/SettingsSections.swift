@@ -46,25 +46,25 @@ struct SettingsFusionSection: View {
         case .supported:
             return nil
         case .noDevice:
-            return
-                "Requires Android 14 or later. Connect an Android 14+ device to turn this on."
+            return L10n.text(
+                "Requires Android 14 or later. Connect an Android 14+ device to turn this on.")
         case .unsupported(let device):
-            let version = device.androidVersion.map { "Android \($0)" } ?? "an older Android version"
-            return
-                "Requires Android 14 or later. \(device.name) runs \(version), so apps open on "
-                + "the phone screen instead."
+            let version = device.androidVersion.map { "Android \($0)" } ?? L10n.text("an older Android version")
+            return L10n.format(
+                "Requires Android 14 or later. %@ runs %@, so apps open on the phone screen instead.",
+                device.name, version)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("Fusion mode")
+            HubSectionHeader(L10n.text("Fusion mode"))
             HubCard {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
                         icon: "rectangle.on.rectangle",
-                        title: "Frame Mode",
-                        subtitle: "Use your Android apps directly in windows.",
+                        title: L10n.text("Frame Mode"),
+                        subtitle: L10n.text("Use your Android apps directly in windows."),
                         footnote: meldFootnote,
                         isOn: $preferences.meldModeEnabled,
                         disabled: !support.isSupported)
@@ -73,9 +73,9 @@ struct SettingsFusionSection: View {
 
                     HubChevronRow(
                         icon: "magnifyingglass",
-                        title: "Spotlight Search",
-                        subtitle: "Open Android apps from Spotlight, Alfred and Raycast.",
-                        value: spotlightIsOn ? "On" : "Off",
+                        title: L10n.text("Spotlight Search"),
+                        subtitle: L10n.text("Open Android apps from Spotlight, Alfred and Raycast."),
+                        value: spotlightIsOn ? L10n.text("On") : L10n.text("Off"),
                         valueTint: HubColor.textPrimary,
                         action: showSpotlight)
 
@@ -83,10 +83,10 @@ struct SettingsFusionSection: View {
 
                     SettingsToggleRow(
                         icon: "link",
-                        title: "Open Links on Mac",
-                        subtitle: "Open links tapped in Frame Mode with your Mac browser.",
-                        footnote:
-                            "Not available in this build: Frame Mode link interception needs a separate Scrcpy link bridge.",
+                        title: L10n.text("Open Links on Mac"),
+                        subtitle: L10n.text("Open links tapped in Frame Mode with your Mac browser."),
+                        footnote: L10n.text(
+                            "Not available in this build: Frame Mode link interception needs a separate Scrcpy link bridge."),
                         isOn: $preferences.openLinksOnMac,
                         disabled: true)
 
@@ -94,8 +94,8 @@ struct SettingsFusionSection: View {
 
                     SettingsToggleRow(
                         icon: "arrow.left.arrow.right",
-                        title: "Handoff",
-                        subtitle: "Continue the Android app you were just using on this Mac.",
+                        title: L10n.text("Handoff"),
+                        subtitle: L10n.text("Continue the Android app you were just using on this Mac."),
                         isOn: $preferences.handoffEnabled)
                 }
             }
@@ -116,7 +116,7 @@ struct SettingsHardwareSection: View {
     private var cameraStatus: CameraExtensionStatus {
         if store.isPreview {
             return .unavailable(
-                "Local camera extension not bundled in this preview. The in-app preview still works.")
+                L10n.text("Local camera extension not bundled in this preview. The in-app preview still works."))
         }
         return camera.state.extensionStatus
     }
@@ -147,21 +147,21 @@ struct SettingsHardwareSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("Hardware support")
+            HubSectionHeader(L10n.text("Hardware support"))
             HubCard {
                 VStack(spacing: 0) {
                     cameraCard
                     HubDivider()
                     HubChevronRow(
                         icon: "hand.draw",
-                        title: "Trackpad gestures",
-                        subtitle: "Swipe, scroll and navigate your phone from the Mac trackpad.",
-                        value: trackpad.isPresented ? "Open" : "Show",
+                        title: L10n.text("Trackpad gestures"),
+                        subtitle: L10n.text("Swipe, scroll and navigate your phone from the Mac trackpad."),
+                        value: trackpad.isPresented ? L10n.text("Open") : L10n.text("Show"),
                         disabled: selectedDevice == nil,
                         action: { trackpad.show(deviceID: selectedDevice?.id) })
                     if selectedDevice == nil {
                         HubNote(
-                            text: "Connect an Android device to send trackpad gestures.",
+                            text: L10n.text("Connect an Android device to send trackpad gestures."),
                             icon: "info.circle")
                             .padding(.leading, 54)
                             .padding(.trailing, HubMetric.rowPaddingH)
@@ -170,8 +170,8 @@ struct SettingsHardwareSection: View {
                     HubDivider()
                     SettingsToggleRow(
                         icon: "widget.small",
-                        title: "Glance widgets",
-                        subtitle: "Keep battery, storage and app shortcuts on your desktop.",
+                        title: L10n.text("Glance widgets"),
+                        subtitle: L10n.text("Keep battery, storage and app shortcuts on your desktop."),
                         isOn: glanceBinding)
                 }
             }
@@ -186,10 +186,10 @@ struct SettingsHardwareSection: View {
                         systemName: "camera",
                         tint: HubColor.accent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Use Android camera on Mac")
+                        Text(L10n.text("Use Android camera on Mac"))
                             .font(.hubRowTitle)
                             .foregroundStyle(HubColor.textPrimary)
-                        Text(cameraStatus.summary)
+                        Text(L10n.text(cameraStatus.summary))
                             .font(.hubRowSubtitle)
                             .foregroundStyle(HubColor.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -197,16 +197,16 @@ struct SettingsHardwareSection: View {
                     }
                     Spacer(minLength: 8)
                     SettingsStatePill(
-                        text: cameraStatus.badgeText, tint: cameraStatusPillTint)
+                        text: L10n.text(cameraStatus.badgeText), tint: cameraStatusPillTint)
                 }
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel(
-                "Use Android camera on Mac. \(cameraStatus.summary)")
+                "\(L10n.text("Use Android camera on Mac")). \(L10n.text(cameraStatus.summary))")
 
             SettingsActionStrip(actions: [
                 .init(
-                    title: camera.state.isPreviewing ? "Stop Preview" : "Preview Phone Camera",
+                    title: camera.state.isPreviewing ? L10n.text("Stop Preview") : L10n.text("Preview Phone Camera"),
                     icon: camera.state.isPreviewing ? "stop.fill" : "camera.viewfinder",
                     style: .quiet,
                     enabled: cameraCanPreview,
@@ -219,7 +219,7 @@ struct SettingsHardwareSection: View {
                         }
                     }),
                 .init(
-                    title: "Camera Settings",
+                    title: L10n.text("Camera Settings"),
                     icon: "slider.horizontal.3",
                     style: .secondary,
                     enabled: true,
@@ -228,16 +228,15 @@ struct SettingsHardwareSection: View {
 
             if selectedDevice == nil {
                 HubNote(
-                    text: "Connect an Android device to preview its camera.",
+                    text: L10n.text("Connect an Android device to preview its camera."),
                     icon: "info.circle")
                     .padding(.leading, 54)
                     .padding(.trailing, HubMetric.rowPaddingH)
                     .padding(.bottom, 10)
             } else if !store.isPreview, !camera.state.isScrcpyAvailable {
                 HubNote(
-                    text:
-                        "scrcpy isn't installed. Install it with Homebrew (`brew install scrcpy`) "
-                        + "to preview the camera.",
+                    text: L10n.text(
+                        "scrcpy isn't installed. Install it with Homebrew (`brew install scrcpy`) to preview the camera."),
                     icon: "info.circle")
                     .padding(.leading, 54)
                     .padding(.trailing, HubMetric.rowPaddingH)
@@ -262,9 +261,9 @@ struct SettingsAISection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("AI") {
+            HubSectionHeader(L10n.text("AI")) {
                 SettingsStatePill(
-                    text: mcp.isEnabled ? "On" : "Off",
+                    text: mcp.isEnabled ? L10n.text("On") : L10n.text("Off"),
                     tint: mcp.isEnabled ? HubColor.textPrimary : HubColor.textTertiary)
             }
 
@@ -273,8 +272,8 @@ struct SettingsAISection: View {
                     SettingsToggleRow(
                         icon: "sparkles",
                         iconTint: HubColor.accent,
-                        title: "Android Use",
-                        subtitle: "Let AI agents use your Android device through MCP.",
+                        title: L10n.text("Android Use"),
+                        subtitle: L10n.text("Let AI agents use your Android device through MCP."),
                         isOn: androidUseBinding,
                         disabled: !mcp.executableSupportsServer)
 
@@ -282,24 +281,24 @@ struct SettingsAISection: View {
 
                     SettingsStatusRow(
                         dotColor: mcp.isEnabled ? HubColor.success : HubColor.textTertiary,
-                        title: "MCP server",
-                        value: mcp.isEnabled ? "Ready over stdio" : "Off",
+                        title: L10n.text("MCP server"),
+                        value: mcp.isEnabled ? L10n.text("Ready over stdio") : L10n.text("Off"),
                         valueTint: HubColor.textPrimary)
 
                     SettingsCommandBlock(
-                        label: "MCP COMMAND",
+                        label: L10n.text("MCP COMMAND"),
                         command: mcp.command,
                         isCopyConfirmed: copied,
                         copy: copyCommand)
 
                     SettingsActionStrip(actions: [
                         .init(
-                            title: "AI Activity",
+                            title: L10n.text("AI Activity"),
                             icon: "list.bullet.rectangle",
                             style: .secondary,
                             handler: showActivity),
                         .init(
-                            title: "Stop Server",
+                            title: L10n.text("Stop Server"),
                             icon: "stop.fill",
                             style: .destructive,
                             enabled: mcp.isEnabled,
@@ -311,10 +310,9 @@ struct SettingsAISection: View {
                     SettingsEmptyNote(
                         icon: "lock",
                         text:
-                            "Runs locally in this app over stdio — no network port, no cloud. "
-                            + "Android Use is enforced for every tool call."
+                            L10n.text("Runs locally in this app over stdio — no network port, no cloud. Android Use is enforced for every tool call.")
                             + (store.connectedDevices.isEmpty
-                                ? " Connect an Android device to use control tools."
+                                ? " " + L10n.text("Connect an Android device to use control tools.")
                                 : ""))
                 }
             }
@@ -367,14 +365,14 @@ struct SettingsDevicesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("Devices")
+            HubSectionHeader(L10n.text("Devices"))
             HubCard {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
                         icon: "power",
                         iconTint: HubColor.success,
-                        title: "Launch at login",
-                        subtitle: "Open AndroLaunch automatically when you log in to this Mac.",
+                        title: L10n.text("Launch at login"),
+                        subtitle: L10n.text("Open AndroLaunch automatically when you log in to this Mac."),
                         footnote: loginFootnote,
                         isOn: launchBinding)
 
@@ -385,7 +383,7 @@ struct SettingsDevicesSection: View {
                     {
                         SettingsActionStrip(actions: [
                             .init(
-                                title: "Open Login Items",
+                                title: L10n.text("Open Login Items"),
                                 icon: "gear",
                                 style: .secondary,
                                 handler: { launchAtLogin.openLoginItemsSettings() })
@@ -396,24 +394,24 @@ struct SettingsDevicesSection: View {
 
                     SettingsToggleRow(
                         icon: "bell.badge",
-                        title: "Device connection notifications",
-                        subtitle: "Show a notification when a new device connects to this Mac.",
+                        title: L10n.text("Device connection notifications"),
+                        subtitle: L10n.text("Show a notification when a new device connects to this Mac."),
                         isOn: $preferences.deviceConnectionNotifications)
 
                     HubDivider()
 
                     SettingsToggleRow(
                         icon: "folder.badge.minus",
-                        title: "Ignore system files",
-                        subtitle:
-                            "Hide .DS_Store and other macOS metadata from the phone's storage.",
+                        title: L10n.text("Ignore system files"),
+                        subtitle: L10n.text(
+                            "Hide .DS_Store and other macOS metadata from the phone's storage."),
                         isOn: $preferences.ignoreSystemFiles)
 
                     HubDivider()
 
                     HubValueRow(
-                        title: "Simultaneous devices",
-                        value: "Up to 5 devices")
+                        title: L10n.text("Simultaneous devices"),
+                        value: L10n.text("Up to 5 devices"))
                 }
             }
         }
@@ -458,9 +456,9 @@ struct SettingsNotificationsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("Notifications") {
+            HubSectionHeader(L10n.text("Notifications")) {
                 SettingsStatePill(
-                    text: mirrorIsOn ? "On" : "Off",
+                    text: mirrorIsOn ? L10n.text("On") : L10n.text("Off"),
                     tint: mirrorIsOn ? HubColor.textPrimary : HubColor.textTertiary)
             }
 
@@ -468,10 +466,10 @@ struct SettingsNotificationsSection: View {
                 VStack(spacing: 0) {
                     SettingsToggleRow(
                         icon: "bell",
-                        title: "Mirror Android notifications",
-                        subtitle: "Show new Android notifications in macOS Notification Center.",
+                        title: L10n.text("Mirror Android notifications"),
+                        subtitle: L10n.text("Show new Android notifications in macOS Notification Center."),
                         footnote: store.connectedDevices.isEmpty
-                            ? "Connect an Android device to mirror its notifications."
+                            ? L10n.text("Connect an Android device to mirror its notifications.")
                             : nil,
                         isOn: masterBinding)
 
@@ -479,8 +477,8 @@ struct SettingsNotificationsSection: View {
 
                     SettingsToggleRow(
                         icon: "arrowshape.turn.up.left",
-                        title: "Inline reply",
-                        subtitle: "Reply to messages directly from the macOS notification.",
+                        title: L10n.text("Inline reply"),
+                        subtitle: L10n.text("Reply to messages directly from the macOS notification."),
                         isOn: $preferences.inlineReply,
                         disabled: !mirrorIsOn)
 
@@ -488,8 +486,8 @@ struct SettingsNotificationsSection: View {
 
                     SettingsToggleRow(
                         icon: "eye.slash",
-                        title: "Hide sensitive apps",
-                        subtitle: "Keep banking, authenticator and email text off this Mac.",
+                        title: L10n.text("Hide sensitive apps"),
+                        subtitle: L10n.text("Keep banking, authenticator and email text off this Mac."),
                         isOn: sensitiveBinding,
                         disabled: !mirrorIsOn)
 
@@ -497,19 +495,17 @@ struct SettingsNotificationsSection: View {
 
                     HubChevronRow(
                         icon: "bell.badge",
-                        title: "Feature alerts",
-                        subtitle: "Choose which AndroLaunch events notify you.",
-                        value: "Manage",
+                        title: L10n.text("Feature alerts"),
+                        subtitle: L10n.text("Choose which AndroLaunch events notify you."),
+                        value: L10n.text("Manage"),
                         action: showFeatureAlerts)
 
                     HubDivider()
 
                     SettingsEmptyNote(
                         icon: "info.circle",
-                        text:
-                            "Mirroring uses the AndroLaunch companion and a local notification "
-                            + "listener. Inline reply is best-effort: apps that ignore "
-                            + "RemoteInput keep their reply action on the phone.")
+                        text: L10n.text(
+                            "Mirroring uses the AndroLaunch companion and a local notification listener. Inline reply is best-effort: apps that ignore RemoteInput keep their reply action on the phone."))
                 }
             }
         }
@@ -524,15 +520,15 @@ struct SettingsStorageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("Storage")
+            HubSectionHeader(L10n.text("Storage"))
             HubCard {
                 HubChevronRow(
                     icon: "internaldrive",
-                    title: "Phone storage",
+                    title: L10n.text("Phone storage"),
                     subtitle: store.selectedDevice.map {
-                        "Open the storage breakdown for \($0.name)."
-                    } ?? "Connect an Android device to inspect its storage.",
-                    value: store.selectedDevice == nil ? "No device" : "Open",
+                        L10n.format("Open the storage breakdown for %@.", $0.name)
+                    } ?? L10n.text("Connect an Android device to inspect its storage."),
+                    value: store.selectedDevice == nil ? L10n.text("No device") : L10n.text("Open"),
                     valueTint: store.selectedDevice == nil
                         ? HubColor.textTertiary : HubColor.textSecondary,
                     disabled: store.selectedDevice == nil,
@@ -542,8 +538,8 @@ struct SettingsStorageSection: View {
                     })
             }
             HubNote(
-                text:
-                    "Reads df/du on the phone. The breakdown stays on this Mac.",
+                text: L10n.text(
+                    "Reads df/du on the phone. The breakdown stays on this Mac."),
                 icon: "lock")
         }
     }
@@ -571,16 +567,16 @@ struct SettingsAboutSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: HubMetric.cardGap) {
-            HubSectionHeader("About")
+            HubSectionHeader(L10n.text("About"))
             HubCard {
                 VStack(spacing: 0) {
-                    HubValueRow(title: "Version", value: versionText)
+                    HubValueRow(title: L10n.text("Version"), value: versionText)
                     HubDivider()
 
                     HubChevronRow(
                         icon: "questionmark.circle",
-                        title: "Help Center",
-                        subtitle: "Setup guides, troubleshooting and the issue tracker.",
+                        title: L10n.text("Help Center"),
+                        subtitle: L10n.text("Setup guides, troubleshooting and the issue tracker."),
                         action: {
                             if let helpURL { NSWorkspace.shared.open(helpURL) }
                         })
@@ -589,8 +585,8 @@ struct SettingsAboutSection: View {
 
                     HubChevronRow(
                         icon: "star",
-                        title: "Star on GitHub",
-                        subtitle: "If AndroLaunch is useful, a star helps the project.",
+                        title: L10n.text("Star on GitHub"),
+                        subtitle: L10n.text("If AndroLaunch is useful, a star helps the project."),
                         action: {
                             if let repositoryURL { NSWorkspace.shared.open(repositoryURL) }
                         })
@@ -599,22 +595,21 @@ struct SettingsAboutSection: View {
 
                     HubChevronRow(
                         icon: "doc.text",
-                        title: "Licenses",
-                        subtitle: "Open-source credits and acknowledgements.",
+                        title: L10n.text("Licenses"),
+                        subtitle: L10n.text("Open-source credits and acknowledgements."),
                         action: showLicenses)
 
                     HubDivider()
 
                     SettingsEmptyNote(
                         icon: "lock",
-                        text:
-                            "Privacy: local only. No account, no cloud service and no telemetry. "
-                            + "Device data never leaves this Mac.")
+                        text: L10n.text(
+                            "Privacy: local only. No account, no cloud service and no telemetry. Device data never leaves this Mac."))
                 }
             }
 
             HubNote(
-                text: "AndroLaunch \(versionText) · Designed for macOS.",
+                text: L10n.format("AndroLaunch %@ · Designed for macOS.", versionText),
                 icon: "desktopcomputer")
         }
     }
